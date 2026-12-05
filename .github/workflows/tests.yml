@@ -1,0 +1,101 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: write
+
+# Neuer Push auf denselben Zweig bricht den alten Lauf ab (spart Mac-Minuten).
+concurrency:
+  group: tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests-linux:
+    # Rechenkern (Tagesvorgaben, Mahlzeiten, Analyse-JSON). Linux ist im Gratis-Kontingent günstig.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests Rechenkern
+        working-directory: Packages/BissfestCore
+        run: swift test
+
+  ios-build:
+    # Baut die iOS-App und macht Bildschirmfotos. Mac-Minuten zählen bei privaten
+    # Repositories zehnfach: nur bei Pull Requests.
+    if: github.event_name == 'pull_request'
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Neuestes Xcode wählen
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Verwende $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Projekt erzeugen
+        run: |
+          brew install xcodegen
+          xcodegen
+      - name: Simulator auswählen
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = sorted((k for k in devices if "iOS" in k), key=lambda k: [int(p) for p in k.rsplit("iOS-", 1)[-1].split("-") if p.isdigit()])
+          phones = [d for d in devices[runtimes[-1]] if d["name"].startswith("iPhone")]
+          promax = [d for d in phones if "Pro Max" in d["name"]]
+          pro = [d for d in phones if "Pro" in d["name"]]
+          print((promax or pro or phones)[0]["udid"])
+          ')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$UDID"
+      - name: App bauen
+        run: |
+          xcodebuild build \
+            -project Bissfest.xcodeproj \
+            -scheme Bissfest \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Bildschirmfotos im Simulator
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/Bissfest.app
+          mkdir -p screenshots
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          xcrun simctl install "$UDID" "$APP"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          xcrun simctl launch "$UDID" "$BUNDLE" -demoScreen today
+          sleep 20
+          for MODE in light dark; do
+            xcrun simctl ui "$UDID" appearance $MODE
+            for SCREEN in today result week profile onboarding; do
+              xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -demoScreen $SCREEN -AppleLanguages "(de)" -AppleLocale de_DE
+              sleep 6
+              xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}-${MODE}.png"
+            done
+          done
+          xcrun simctl terminate "$UDID" "$BUNDLE" || true
+      - name: Bildschirmfotos hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+      - name: Bildschirmfotos im Zweig "screenshots" ablegen
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          for f in screenshots/*.png; do sips -Z 1000 "$f" >/dev/null; done
+          cd screenshots
+          git init -q -b screenshots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Bildschirmfotos ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots
