@@ -1,0 +1,55 @@
+# Xcode-Projekt wird mit XcodeGen erzeugt:  brew install xcodegen && xcodegen
+name: VYORA
+options:
+  bundleIdPrefix: ch.davidabend
+  developmentLanguage: de
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  VyoraCore:
+    path: Packages/VyoraCore
+
+targets:
+  VYORA:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Resources
+      # Datenschutz-Manifest (Pflicht im App Store), muss als Ressource ins App-Bundle.
+      - path: App/Privacy/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: VyoraCore
+    settings:
+      base:
+        # Bundle-ID: vor dem ersten Hochladen ggf. anpassen, danach nie mehr ändern.
+        PRODUCT_BUNDLE_IDENTIFIER: ch.davidabend.vyora
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        DEVELOPMENT_LANGUAGE: de
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: VYORA
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: VYORA nutzt die Kamera nur, wenn du eine Mahlzeit scannst. Das Foto hilft, Bestandteile und Mengen zu schätzen. Gespeichert wird erst nach deiner Bestätigung.
+        NSPhotoLibraryUsageDescription: VYORA liest nur das Foto, das du auswählst, um die Mahlzeit zu schätzen.
+        UIUserInterfaceStyle: Dark
