@@ -66,7 +66,7 @@ jobs:
       - name: Bildschirmfotos im Simulator
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/VYORA.app
-          mkdir -p screenshots
+          mkdir -p screenshots diag
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
@@ -80,13 +80,27 @@ jobs:
             xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -demoScreen $SCREEN -AppleLanguages "(de)" -AppleLocale de_DE
             sleep 6
             xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}.png"
+            # Diagnose: hängt die App, Stapel mitschneiden; abgestürzt, steht es in den Absturzberichten.
+            PID=$(pgrep -f "VYORA.app/VYORA" | head -1 || true)
+            if [ -n "$PID" ]; then
+              sample "$PID" 2 -file "diag/${SCREEN}-sample.txt" >/dev/null 2>&1 || true
+            else
+              echo "App läuft nicht mehr nach $SCREEN" | tee -a diag/status.txt
+            fi
           done
+          cp ~/Library/Logs/DiagnosticReports/VYORA* diag/ 2>/dev/null || true
+          xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "VYORA"' > diag/log.txt 2>&1 || true
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
       - name: Bildschirmfotos hochladen
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
           path: screenshots
+      - name: Diagnose hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnose
+          path: diag
       - name: Bildschirmfotos im Zweig "screenshots" ablegen
         if: github.event.pull_request.head.repo.full_name == github.repository
         run: |
