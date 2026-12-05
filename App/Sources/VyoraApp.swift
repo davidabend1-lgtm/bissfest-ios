@@ -61,7 +61,7 @@ struct RootView: View {
         switch DemoData.screen {
         case "nutrition": .nutrition
         case "scan": .scan
-        case "planner": .planner
+        case "planner", "plannerweek": .planner
         case "insights": .insights
         default: .today
         }

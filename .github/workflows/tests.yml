@@ -76,7 +76,7 @@ jobs:
           sleep 20
           # VYORA ist in Version 1 nur dunkel.
           xcrun simctl ui "$UDID" appearance dark
-          for SCREEN in today result nutrition scan planner insights onboarding; do
+          for SCREEN in today result nutrition scan planner plannerweek insights onboarding; do
             xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -demoScreen $SCREEN -AppleLanguages "(de)" -AppleLocale de_DE
             # Der Simulator ist auf den Mac-Rechnern von GitHub oft langsam. Ein Bild nur mit dem
             # dunklen Startbildschirm ist sehr klein (unter 40 KB): dann warten und erneut aufnehmen.

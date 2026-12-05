@@ -23,7 +23,7 @@ struct PlannerView: View {
     @Environment(AppStore.self) private var store
 
     enum Mode: String, CaseIterable { case today = "Heute", week = "Woche" }
-    @State private var mode: Mode = .today
+    @State private var mode: Mode = DemoData.screen == "plannerweek" ? .week : .today
     @State private var selection: RecipeSelection?
     @State private var focusType: MealType = MealType.suggested(hour: Calendar.current.component(.hour, from: Date()))
     @State private var didPickFocus = false

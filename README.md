@@ -76,4 +76,4 @@ Wie bei FotoNest: GitHub baut eine `.ipa`, Installation unter Windows mit Sidelo
 
 - Rechenkern: `cd Packages/VyoraCore && swift test` (läuft bei jedem Push unter Linux).
 - Bei Pull Requests baut GitHub die App im Simulator und legt Bildschirmfotos im Zweig `screenshots` ab (VYORA ist in Version 1 nur dunkel).
-- Startargument `-demoScreen today|result|nutrition|scan|planner|insights|onboarding` zeigt Beispieldaten (nur Debug-Builds).
+- Startargument `-demoScreen today|result|nutrition|scan|planner|plannerweek|insights|onboarding` zeigt Beispieldaten (nur Debug-Builds).
