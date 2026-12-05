@@ -14,6 +14,21 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
         public var fiberPer100g: Double
         public var confidence: Confidence
 
+        public init(name: String, grams: Double, gramsMin: Double, gramsMax: Double, kcalPer100g: Double,
+                    proteinPer100g: Double, carbsPer100g: Double, fatPer100g: Double, fiberPer100g: Double,
+                    confidence: Confidence) {
+            self.name = name
+            self.grams = grams
+            self.gramsMin = gramsMin
+            self.gramsMax = gramsMax
+            self.kcalPer100g = kcalPer100g
+            self.proteinPer100g = proteinPer100g
+            self.carbsPer100g = carbsPer100g
+            self.fatPer100g = fatPer100g
+            self.fiberPer100g = fiberPer100g
+            self.confidence = confidence
+        }
+
         enum CodingKeys: String, CodingKey {
             case name, grams, confidence
             case gramsMin = "grams_min", gramsMax = "grams_max"
@@ -29,6 +44,14 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
         public var proteinDelta: Double
         public var carbsDelta: Double
         public var fatDelta: Double
+
+        public init(label: String, kcalDelta: Double, proteinDelta: Double, carbsDelta: Double, fatDelta: Double) {
+            self.label = label
+            self.kcalDelta = kcalDelta
+            self.proteinDelta = proteinDelta
+            self.carbsDelta = carbsDelta
+            self.fatDelta = fatDelta
+        }
 
         enum CodingKeys: String, CodingKey {
             case label
