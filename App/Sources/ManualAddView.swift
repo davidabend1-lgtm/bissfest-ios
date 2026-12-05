@@ -1,5 +1,5 @@
-import BissfestCore
 import SwiftUI
+import VyoraCore
 
 /// Ohne Foto eintragen: aus der eingebauten Liste wählen, Mengen einstellen, speichern.
 struct ManualAddView: View {
@@ -15,12 +15,12 @@ struct ManualAddView: View {
         NavigationStack {
             ScrollView {
                 MealEditorContent(meal: $meal, photo: nil, analysis: nil, hint: $hint)
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, Theme.Space.xl)
                     .padding(.bottom, 100)
             }
-            .background(Theme.paper.ignoresSafeArea())
+            .vyoraScreen()
             .safeAreaInset(edge: .bottom) {
-                Button("Speichern") {
+                Button("Als \(meal.type.label) speichern") {
                     if meal.title.trimmingCharacters(in: .whitespaces).isEmpty {
                         meal.title = meal.items.map(\.name).prefix(3).joined(separator: ", ")
                     }
@@ -28,11 +28,12 @@ struct ManualAddView: View {
                     dismiss()
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .padding(.horizontal, 18)
-                .padding(.bottom, 8)
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.vertical, Theme.Space.s)
+                .background(Theme.background)
                 .disabled(meal.items.isEmpty)
             }
-            .navigationTitle("Ohne Foto")
+            .navigationTitle("Lebensmittel eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -43,6 +44,7 @@ struct ManualAddView: View {
                 CatalogPicker { meal.items.append($0) }
             }
         }
+        .presentationBackground(Theme.background)
     }
 }
 
@@ -61,21 +63,31 @@ struct CatalogPicker: View {
                     added.insert(food.name)
                 } label: {
                     HStack(spacing: 14) {
-                        Text(food.emoji).font(.title2)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(food.name).font(.body.weight(.medium)).foregroundStyle(Theme.ink)
-                            Text("\(food.portionLabel) · \(Int(food.portion)) g · \((food.per100g.kcal * food.portion / 100).kcalText) kcal")
-                                .font(.caption)
-                                .foregroundStyle(Theme.softText)
+                            Text(food.name).font(.body.weight(.medium)).foregroundStyle(Theme.textPrimary)
+                            Text("\(food.portionLabel) · \(Int(food.portion)) g · ≈ \(Format.kcal(food.per100g.kcal * food.portion / 100)) kcal · Datenbank")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textSecondary)
                         }
                         Spacer()
                         Image(systemName: added.contains(food.name) ? "checkmark.circle.fill" : "plus.circle")
-                            .foregroundStyle(added.contains(food.name) ? Theme.basil : Theme.tomato)
+                            .foregroundStyle(Theme.accent)
                             .font(.title3)
+                            .accessibilityLabel(added.contains(food.name) ? "hinzugefügt" : "hinzufügen")
                     }
+                    .frame(minHeight: 44)
                 }
+                .listRowBackground(Theme.background)
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .overlay {
+                if FoodCatalog.search(query).isEmpty {
+                    ContentUnavailableView("Nichts gefunden", systemImage: "magnifyingglass",
+                                           description: Text("Die eingebaute Liste enthält häufige Lebensmittel. Eine größere Datenbank folgt."))
+                }
+            }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
             .navigationTitle("Hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
@@ -86,5 +98,6 @@ struct CatalogPicker: View {
             }
         }
         .presentationDetents([.large])
+        .presentationBackground(Theme.background)
     }
 }

@@ -47,11 +47,35 @@ public enum Confidence: String, Codable, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .high: "sicher"
-        case .medium: "ungefähr"
-        case .low: "grob geschätzt"
+        case .high: "Sicher erkannt"
+        case .medium: "Portion geschätzt"
+        case .low: "Bitte prüfen"
         }
     }
+}
+
+/// Woher ein Wert stammt. VYORA zeigt das bei jeder Mahlzeit, damit klar bleibt,
+/// was geschätzt, nachgeschlagen oder selbst eingegeben ist.
+public enum ValueSource: String, Codable, CaseIterable, Sendable {
+    /// Bestandteil und Portion per KI vom Foto geschätzt (Nährwerte je 100 g ebenfalls geschätzt).
+    case aiPhoto
+    /// Grobe Schätzung auf dem iPhone ohne Internet (Bilderkennung + eingebaute Liste).
+    case onDevice
+    /// Aus der Lebensmittel-Liste mit Standardportion bzw. selbst eingestellter Menge.
+    case database
+    /// Aus einem Rezept von VYORA.
+    case recipe
+
+    public var label: String {
+        switch self {
+        case .aiPhoto: "Foto · KI-Schätzung"
+        case .onDevice: "Foto · grob auf dem iPhone"
+        case .database: "Datenbank"
+        case .recipe: "Rezept · Datenbank"
+        }
+    }
+
+    public var isEstimate: Bool { self == .aiPhoto || self == .onDevice }
 }
 
 /// Ein Bestandteil einer Mahlzeit, z. B. "Spaghetti, gekocht".
@@ -65,9 +89,11 @@ public struct FoodItem: Codable, Equatable, Identifiable, Sendable {
     public var gramsMax: Double
     public var per100g: Per100g
     public var confidence: Confidence
+    /// Herkunft (fehlt bei älteren Einträgen).
+    public var source: ValueSource?
 
     public init(id: UUID = UUID(), name: String, grams: Double, gramsMin: Double? = nil, gramsMax: Double? = nil,
-                per100g: Per100g, confidence: Confidence = .high) {
+                per100g: Per100g, confidence: Confidence = .high, source: ValueSource? = nil) {
         self.id = id
         self.name = name
         self.grams = grams
@@ -75,6 +101,7 @@ public struct FoodItem: Codable, Equatable, Identifiable, Sendable {
         self.gramsMax = gramsMax ?? grams
         self.per100g = per100g
         self.confidence = confidence
+        self.source = source
     }
 
     public var nutrients: Nutrients {
@@ -119,8 +146,8 @@ public enum MealType: String, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .breakfast: "Frühstück"
-        case .lunch: "Mittag"
-        case .dinner: "Abend"
+        case .lunch: "Mittagessen"
+        case .dinner: "Abendessen"
         case .snack: "Snack"
         }
     }
@@ -180,6 +207,15 @@ public struct Meal: Codable, Equatable, Identifiable, Sendable {
         let lo = items.reduce(0) { $0 + $1.kcalRange.lowerBound }
         let hi = items.reduce(0) { $0 + $1.kcalRange.upperBound }
         return lo...hi
+    }
+
+    /// Wichtigste Herkunft der Mahlzeit: geschätzt schlägt nachgeschlagen.
+    public var source: ValueSource {
+        let sources = items.compactMap(\.source)
+        if sources.contains(.aiPhoto) { return .aiPhoto }
+        if sources.contains(.onDevice) { return .onDevice }
+        if !sources.isEmpty, sources.allSatisfy({ $0 == .recipe }) { return .recipe }
+        return photoFile != nil && sources.isEmpty ? .aiPhoto : .database
     }
 
     /// Schwächste Sicherheit aller Bestandteile.

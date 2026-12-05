@@ -4,7 +4,7 @@ import Foundation
 /// Begriffe wie "pizza" oder "salad" mit einer Wahrscheinlichkeit. Diese werden hier
 /// Lebensmitteln aus der eingebauten Liste mit üblicher Portion zugeordnet.
 ///
-/// Absichtlich vorsichtig: weite Spanne (±40 %), Sicherheit höchstens "ungefähr".
+/// Absichtlich vorsichtig: weite Spanne (±40 %), Sicherheit höchstens "Portion geschätzt".
 public enum OfflineEstimator {
     public struct Label: Equatable, Sendable {
         public var identifier: String
@@ -78,8 +78,8 @@ public enum OfflineEstimator {
             FoodItem(name: food.name, grams: food.portion,
                      gramsMin: (food.portion * 0.6).rounded(), gramsMax: (food.portion * 1.4).rounded(),
                      per100g: food.per100g,
-                     // Der stärkste Treffer ist "ungefähr", alle weiteren "grob geschätzt".
-                     confidence: index == 0 ? .medium : .low)
+                     // Der stärkste Treffer gilt als "Portion geschätzt", alle weiteren als "Bitte prüfen".
+                     confidence: index == 0 ? .medium : .low, source: .onDevice)
         }
         let looksLikeFood = !items.isEmpty || sorted.contains { l in genericFood.contains { l.identifier.lowercased().contains($0) } }
         let title = picked.first.map { $0.name.components(separatedBy: ",").first ?? $0.name } ?? "Mahlzeit"

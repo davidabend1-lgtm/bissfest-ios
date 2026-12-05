@@ -44,7 +44,7 @@ public struct DailyTargets: Equatable, Sendable {
 public enum TargetCalculator {
     public static func bmr(for p: Profile) -> Double {
         let base = 10 * p.weightKg + 6.25 * p.heightCm - 5 * Double(p.age)
-        return base + (p.sex == .male ? 5 : -161)
+        return base + p.sex.bmrOffset
     }
 
     /// Gewicht für die Eiweiß-Berechnung. Bei starkem Übergewicht (BMI > 30) wird das
@@ -81,7 +81,10 @@ public enum TargetCalculator {
             warnings.append("Für Kinder und Jugendliche gelten andere Werte. Bitte mit Kinder- oder Hausarzt besprechen.")
         }
         if p.bmi < 18.5 && p.goal == .lose {
-            warnings.append("Dein BMI liegt unter 18,5. Abnehmen ist nicht empfohlen, Bissfest rechnet mit „Gewicht halten“.")
+            warnings.append("Dein BMI liegt unter 18,5. Abnehmen ist nicht empfohlen, VYORA rechnet mit „Gewicht halten“.")
+        }
+        if p.usesDefaultBodyData {
+            steps.append("Ohne Körperdaten: Standardwerte (35 Jahre, 170 cm, 70 kg). Für genauere Ziele Angaben ergänzen.")
         }
 
         let bmr = bmr(for: p)
@@ -110,15 +113,27 @@ public enum TargetCalculator {
             steps.append("Ziel Aufbauen: +\(fmt(surplus)) kcal (10 %, höchstens 300 kcal)")
         }
 
-        let floor = max(bmr, p.sex == .male ? 1500 : 1200)
+        let floor = max(bmr, p.sex.kcalFloor)
         if kcal < floor {
             kcal = floor
-            steps.append("Untergrenze: nie unter Grundumsatz bzw. \(p.sex == .male ? 1500 : 1200) kcal → \(fmt(kcal)) kcal")
+            steps.append("Untergrenze: nie unter Grundumsatz bzw. \(fmt(p.sex.kcalFloor)) kcal → \(fmt(kcal)) kcal")
+        }
+        if let custom = p.customKcal {
+            // Eigenes Ziel, aber keine extremen Einschränkungen.
+            let safe = max(custom, p.sex.kcalFloor)
+            steps.append(safe > custom
+                         ? "Eigenes Ziel \(fmt(custom)) kcal liegt unter der Untergrenze → \(fmt(safe)) kcal"
+                         : "Eigenes Ziel: \(fmt(safe)) kcal")
+            kcal = safe
         }
         kcal = (kcal / 10).rounded() * 10
 
         let refWeight = referenceWeight(for: p)
-        let protein = proteinPerKg(lifestyle: p.lifestyle, goal: goal)
+        var protein = proteinPerKg(lifestyle: p.lifestyle, goal: goal)
+        if p.focus == .protein && protein.target < 1.2 {
+            // Fokus Protein: moderat mehr, im Rahmen der Empfehlungen für Aktive.
+            protein = (1.2, max(protein.range.lowerBound, 1.0)...max(protein.range.upperBound, 1.6))
+        }
         let proteinG = (protein.target * refWeight).rounded()
         let weightNote = refWeight == p.weightKg ? "\(fmt(refWeight)) kg" : "\(fmt(refWeight)) kg Referenzgewicht (BMI 25)"
         steps.append("Eiweiß: \(fmt1(protein.target)) g × \(weightNote) = \(fmt(proteinG)) g (\(p.lifestyle.label))")

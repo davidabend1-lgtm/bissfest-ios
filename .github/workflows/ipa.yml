@@ -4,7 +4,7 @@ name: Testversion (.ipa)
 # kostenlosen Apple-ID auf das iPhone bringt (Anleitung: docs/iphone-ohne-mac.md).
 #
 # - Bei jedem Stand auf main (und per "Run workflow") wird die Datei im Release
-#   "Testversion" ersetzt. Dort liegt immer die neueste Bissfest.ipa zum Herunterladen.
+#   "Testversion" ersetzt. Dort liegt immer die neueste VYORA.ipa zum Herunterladen.
 # - Nicht bei Pull Requests: Mac-Minuten zählen bei privaten Repositories zehnfach,
 #   und dort baut schon der Test-Workflow.
 
@@ -40,11 +40,11 @@ jobs:
       - name: App für iPhone bauen (ohne Signatur)
         run: |
           xcodebuild archive \
-            -project Bissfest.xcodeproj \
-            -scheme Bissfest \
+            -project VYORA.xcodeproj \
+            -scheme VYORA \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/Bissfest.xcarchive" \
+            -archivePath "$RUNNER_TEMP/VYORA.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -52,7 +52,7 @@ jobs:
 
       - name: .ipa packen
         run: |
-          APP="$RUNNER_TEMP/Bissfest.xcarchive/Products/Applications/Bissfest.app"
+          APP="$RUNNER_TEMP/VYORA.xcarchive/Products/Applications/VYORA.app"
           test -d "$APP"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
@@ -60,23 +60,23 @@ jobs:
           # Jede über @rpath geladene Bibliothek muss in der App liegen, sonst
           # beendet iOS die App beim Start sofort (schwarzer Bildschirm).
           MISSING=0
-          for LIB in $(otool -L "$APP/Bissfest" | awk '/@rpath\//{print $1}'); do
+          for LIB in $(otool -L "$APP/VYORA" | awk '/@rpath\//{print $1}'); do
             REL=${LIB#@rpath/}
             if [ -e "$APP/Frameworks/$REL" ]; then echo "OK      $REL"; else echo "::error::Fehlt in der App: Frameworks/$REL"; MISSING=1; fi
           done
           test $MISSING -eq 0
-          (cd "$RUNNER_TEMP/ipa" && zip -qry Bissfest.ipa Payload)
+          (cd "$RUNNER_TEMP/ipa" && zip -qry VYORA.ipa Payload)
           mkdir -p out
-          mv "$RUNNER_TEMP/ipa/Bissfest.ipa" out/Bissfest.ipa
-          ls -lh out/Bissfest.ipa
+          mv "$RUNNER_TEMP/ipa/VYORA.ipa" out/VYORA.ipa
+          ls -lh out/VYORA.ipa
           echo "Bundle-ID: $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")"
           echo "Version:   $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist"))"
 
       - name: Als Artefakt ablegen
         uses: actions/upload-artifact@v4
         with:
-          name: Bissfest.ipa
-          path: out/Bissfest.ipa
+          name: VYORA.ipa
+          path: out/VYORA.ipa
           retention-days: 14
 
       - name: Release "Testversion" aktualisieren
@@ -90,4 +90,4 @@ jobs:
           else
             gh release create testversion --title "Testversion (Build ${{ github.run_number }})" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           fi
-          gh release upload testversion out/Bissfest.ipa --clobber
+          gh release upload testversion out/VYORA.ipa --clobber

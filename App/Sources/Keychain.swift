@@ -3,7 +3,7 @@ import Security
 
 /// API-Schlüssel nur im Schlüsselbund, nie in UserDefaults oder Backups.
 enum Keychain {
-    private static let service = "Bissfest"
+    private static let service = "VYORA"
     private static let account = "claude-api-key"
 
     static var apiKey: String? {

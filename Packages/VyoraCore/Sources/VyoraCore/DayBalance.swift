@@ -2,7 +2,7 @@ import Foundation
 
 /// Tagesbilanz: Summe, Fortschritt und eine freundliche Bewertung.
 ///
-/// Bissfest bewertet nicht "zu viel gegessen", sondern ob der Tag gut versorgt:
+/// VYORA bewertet nicht "zu viel gegessen", sondern ob der Tag gut versorgt:
 /// genug Eiweiß, genug Ballaststoffe, Energie nah am Ziel.
 public struct DayBalance: Equatable, Sendable {
     public var totals: Nutrients
@@ -43,22 +43,22 @@ public struct DayBalance: Equatable, Sendable {
     /// Ein konkreter, freundlicher nächster Schritt statt Schuldgefühl.
     public var nextStep: String {
         if totals.kcal == 0 {
-            return "Fotografier deine erste Mahlzeit. Der Rest geht von selbst."
+            return "Fotografiere deine erste Mahlzeit oder suche ein Lebensmittel."
         }
         let proteinGap = targets.proteinG - totals.protein
         let fiberGap = targets.fiberG - totals.fiber
         if kcalProgress > 1.15 {
-            return "Heute war mehr drin als geplant. Kein Problem: morgen einfach normal weiter."
+            return "Heute etwas mehr als geplant. Kein Problem, morgen geht es normal weiter."
         }
         if proteinGap > 20 {
-            return "Noch \(Int(proteinGap.rounded())) g Eiweiß offen, z. B. Skyr, Linsen, Fisch oder Eier."
+            return "Noch etwa \(Int((proteinGap / 5).rounded() * 5)) g Protein offen, z. B. Skyr, Linsen, Fisch oder Eier."
         }
         if fiberGap > 8 {
-            return "Noch \(Int(fiberGap.rounded())) g Ballaststoffe offen, z. B. Vollkornbrot, Beeren, Gemüse."
+            return "Noch etwa \(Int(fiberGap.rounded())) g Ballaststoffe offen, z. B. Vollkornbrot, Beeren, Gemüse."
         }
         if kcalRemaining > 300 {
-            return "Gut versorgt. Es ist noch Platz für \(Int(kcalRemaining.rounded())) kcal."
+            return "Gut versorgt. Noch etwa \(Int((kcalRemaining / 10).rounded() * 10)) kcal im Tagesbudget."
         }
-        return "Rund versorgt. Genau so."
+        return "Gut versorgt heute."
     }
 }

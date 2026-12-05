@@ -1,4 +1,4 @@
-import BissfestCore
+import VyoraCore
 import Foundation
 import UIKit
 

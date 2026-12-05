@@ -1,20 +1,35 @@
-# Bissfest
+# VYORA
 
-iPhone-App: Essen fotografieren, Kalorien und Nährwerte sehen, mit nachvollziehbaren Tagesvorgaben für Alltag, Sport und ab 65.
+Premium-Ernährungsbegleiter fürs iPhone: Mahlzeit scannen, Schätzung prüfen, bewusst speichern. Dazu Nährwerte, ein Planer mit erklärten Vorschlägen und ruhige Einblicke, ohne Druck.
 
-Was Bissfest anders macht:
+Interaktiver Prototyp und Designsystem: https://claude.ai/artifact/NhWKkp9EEUgunyKmjggcMV
 
-- **Ehrliche Schätzung**: zu jeder Mahlzeit eine Spanne („wahrscheinlich 560–720 kcal“) und ein Sicherheits-Etikett statt einer scheingenauen Zahl.
-- **Eine gezielte Rückfrage**: die Analyse fragt nach dem, was die Schätzung am meisten verbessert (meist verstecktes Öl, Butter, Sahne). Ein Tipp, fertig.
-- **Vorgaben mit Begründung**: Alltag, Ab 65, Kraftsport, Ausdauersport, jeweils mit Ziel Abnehmen / Halten / Aufbauen. „Warum diese Zahlen?“ zeigt jeden Rechenschritt und die Quellen.
-- **Tagesbalance statt Schuldgefühl**: Punkte für gute Versorgung (Eiweiß, Ballaststoffe, Energie im Zielbereich) und ein konkreter nächster Schritt.
-- **Privat**: kein Konto, keine Werbung, keine Analyse-Tools. Mahlzeiten und Fotos bleiben auf dem iPhone.
+Grundsätze (aus dem VYORA-Handoff):
+
+- **Ehrliche Schätzung**: Fotowerte immer mit „≈“, Kalorien auf 10 gerundet, Spanne und Sicherheit („Sicher erkannt“, „Portion geschätzt“, „Bitte prüfen“). Jede Zahl zeigt ihre Herkunft: KI-Foto, Auf dem iPhone, Datenbank oder Rezept.
+- **Erst prüfen, dann speichern**: Die Analyse schlägt nur vor. Gespeichert wird erst nach „Als Mittagessen speichern“.
+- **Ruhig statt laut**: keine Streaks, keine Schuld- oder Schamsprache, keine medizinischen Versprechen. Kalorien lassen sich ausblenden; unter 18 Jahren gibt es kein Kalorienbudget.
+- **Erklärbar**: Vorgaben, Vorschläge und Einblicke haben jeweils ein „Warum?“.
+- **Privat**: kein Konto, keine Werbung, keine Analyse-Tools. Kamera erst, wenn man scannt. Export als JSON, Löschen mit einem Tipp.
+
+## Bereiche
+
+| Tab | Inhalt |
+| --- | --- |
+| Heute | Tagesring (gegessen und geplant), Eiweiß, Ballaststoffe, nächster sinnvoller Schritt, Zeitleiste, Schnellaktionen, Vorschlag |
+| Nährwerte | Tag, Woche, Monat; Quellen der Werte; fehlende Tage bleiben leer statt als „0“ |
+| Scan (Mitte) | Sucher mit Hinweisen, Foto oder Mediathek, manuelle Suche; danach Prüfen-Ansicht mit Mengen, Rückfrage und Speichern |
+| Planer | Heute und Woche, Rezepte passend zu Ernährungsform und Ausschlüssen, Vorschläge mit Begründung |
+| Einblicke | Muster über die letzten Tage, jeweils mit „Warum sehe ich das?“, ausblendbar; Essenszeiten nur auf Wunsch |
+
+Profil (oben rechts auf Heute): Schwerpunkt, Ziel, Körperdaten (überspringbar), Ernährungsform, Ausschlüsse, Foto-Analyse, Export, Löschen.
 
 ## Aufbau
 
 | Ordner | Inhalt |
 | --- | --- |
-| `Packages/BissfestCore` | Rechenkern als Swift-Paket, ohne iOS: Tagesvorgaben, Mahlzeiten und Spannen, Tagesbalance, Lebensmittel-Liste, Anfrage an und Antwort von der Claude-API. Mit Tests. |
+| `Packages/VyoraCore` | Rechenkern als Swift-Paket, ohne iOS: Profil, Tagesvorgaben, Mahlzeiten mit Spannen und Herkunft, Tagesbalance, Lebensmittel-Liste, Rezepte und Vorschläge, Einblicke, Anfrage an und Antwort von der Claude-API. Mit Tests. |
+| `docs/` | Technik ([vyora-technik.md](docs/vyora-technik.md)), Produkt und Tests ([vyora-produkt.md](docs/vyora-produkt.md)), Icon-Vorlage (`docs/brand`), Installation ohne Mac |
 | `App/Sources` | Die iOS-App (SwiftUI, ab iOS 17). |
 | `project.yml` | Beschreibung des Xcode-Projekts für [XcodeGen](https://github.com/yonaskolb/XcodeGen). |
 
@@ -37,12 +52,12 @@ Quellen: Mifflin et al. 1990; DGE-Referenzwerte; ISSN-Positionspapier „Protein
 
 Das Foto wird auf 1024 px verkleinert und direkt an die Claude-API (Modell `claude-opus-5-5`, strukturierte JSON-Ausgabe) geschickt. Zurück kommen Bestandteile mit Gramm-Spanne, Nährwerten je 100 g, Sicherheit und höchstens einer Rückfrage. Die App rechnet alles Weitere selbst, daher ändern sich Kalorien sofort, wenn man den Mengen-Regler bewegt.
 
-Den API-Schlüssel trägt man in der App ein (Ich > Einstellungen); er liegt im Schlüsselbund.
+Den API-Schlüssel trägt man in der App ein (Profil > Foto-Analyse); er liegt im Schlüsselbund.
 
 ### Ohne Internet
 
 - Ohne Internet (oder ohne Schlüssel) erkennt Apples Bilderkennung auf dem iPhone (`VNClassifyImageRequest`, Vision), was auf dem Foto ist. `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 45 Lebensmittel) mit üblicher Portion zu, mit weiter Spanne (±40 %) und Sicherheit höchstens „ungefähr“.
-- Solche Mahlzeiten sind als „wartet auf Internet“ markiert. Sobald das iPhone wieder online ist (oder die App geöffnet wird), schätzt Bissfest sie automatisch mit Claude genauer. „Schätzung so lassen“ beendet das.
+- Solche Mahlzeiten sind als „wartet auf Internet“ markiert. Sobald das iPhone wieder online ist (oder die App geöffnet wird), schätzt VYORA sie automatisch mit Claude genauer. „Schätzung so lassen“ beendet das.
 - Einstellung „Nur auf dem iPhone“: nie ein Foto ins Internet, immer die grobe Schätzung.
 - Später (iOS 27, Geräte mit Apple Intelligence): Apples Sprachmodell auf dem Gerät versteht seit WWDC 2026 auch Bilder (Foundation Models, `Attachment`). Damit ginge eine deutlich bessere Offline-Analyse. Die GitHub-Bau-Rechner haben aktuell nur Xcode 26.6, daher noch nicht eingebaut.
 
@@ -55,10 +70,10 @@ Wie bei FotoNest: GitHub baut eine `.ipa`, Installation unter Windows mit Sidelo
 ## Auf dem Mac
 
 1. `brew install xcodegen`, im Projektordner `xcodegen` ausführen.
-2. `Bissfest.xcodeproj` öffnen, unter Signing & Capabilities das eigene Team wählen, auf dem iPhone starten.
+2. `VYORA.xcodeproj` öffnen, unter Signing & Capabilities das eigene Team wählen, auf dem iPhone starten.
 
 ## Tests und Vorführmodus
 
-- Rechenkern: `cd Packages/BissfestCore && swift test` (läuft bei jedem Push unter Linux).
-- Bei Pull Requests baut GitHub die App im Simulator und legt Bildschirmfotos (hell und dunkel) im Zweig `screenshots` ab.
-- Startargument `-demoScreen today|result|week|profile|onboarding` zeigt Beispieldaten (nur Debug-Builds).
+- Rechenkern: `cd Packages/VyoraCore && swift test` (läuft bei jedem Push unter Linux).
+- Bei Pull Requests baut GitHub die App im Simulator und legt Bildschirmfotos im Zweig `screenshots` ab (VYORA ist in Version 1 nur dunkel).
+- Startargument `-demoScreen today|result|nutrition|scan|planner|insights|onboarding` zeigt Beispieldaten (nur Debug-Builds).

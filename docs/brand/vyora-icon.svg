@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- VYORA App-Icon (Master). Raster 64 Einheiten = 1024 px, Faktor 16. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#19221C"/>
+      <stop offset="1" stop-color="#0B0D0C"/>
+    </radialGradient>
+  </defs>
+  <rect id="background" width="1024" height="1024" fill="url(#bg)"/>
+  <g id="mark" fill="none" stroke-linecap="round">
+    <circle cx="512" cy="512" r="400" stroke="#26342B" stroke-width="44"/>
+    <path d="M 229.2 794.8 A 400 400 0 1 1 794.8 794.8" stroke="#B5E48C" stroke-opacity="0.45" stroke-width="44"/>
+    <path d="M 336 352 L 496 688" stroke="#B5E48C" stroke-width="72"/>
+    <path d="M 496 688 C 496 496 576 368 704 304 C 720 496 656 624 496 688 Z" fill="#B5E48C" stroke="none"/>
+  </g>
+</svg>

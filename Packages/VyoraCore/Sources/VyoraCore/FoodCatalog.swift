@@ -12,7 +12,7 @@ public struct CatalogFood: Equatable, Identifiable, Sendable {
     public var portionLabel: String
 
     public func item(grams: Double? = nil) -> FoodItem {
-        FoodItem(name: name, grams: grams ?? portion, per100g: per100g, confidence: .high)
+        FoodItem(name: name, grams: grams ?? portion, per100g: per100g, confidence: .high, source: .database)
     }
 }
 
@@ -55,6 +55,11 @@ public enum FoodCatalog {
         f("Pommes frites", "🍟", 290, 3.5, 36, 14.5, 3.5, 150, "1 Portion"),
         f("Salat mit Gemüse", "🥗", 20, 1.2, 2.5, 0.3, 1.8, 150, "1 Schale"),
         f("Gemüse, gedünstet", "🥦", 35, 2.5, 4.5, 0.4, 3.0, 200, "1 Portion"),
+        f("Spinat", "🥬", 23, 2.9, 1.4, 0.4, 2.2, 100, "1 Portion"),
+        f("Paprika, rot", "🫑", 30, 1.0, 5, 0.3, 3.6, 120, "1 Stück"),
+        f("Gurke", "🥒", 15, 0.6, 2.2, 0.1, 0.5, 100, "½ Gurke"),
+        f("Avocado", "🥑", 160, 2.0, 3.6, 15, 6.7, 70, "½ Stück"),
+        f("Edamame", "🫛", 120, 11, 9, 5, 5, 80, "1 Schale"),
         f("Olivenöl", "🫒", 880, 0, 0, 100, 0, 10, "1 EL"),
         f("Salatdressing (Essig-Öl)", "🫗", 330, 0.3, 5, 34, 0, 30, "2 EL"),
         f("Pizza Margherita", "🍕", 240, 10, 30, 8.5, 2.0, 350, "1 Pizza"),

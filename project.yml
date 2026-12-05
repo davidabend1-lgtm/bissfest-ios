@@ -1,5 +1,5 @@
 # Xcode-Projekt wird mit XcodeGen erzeugt:  brew install xcodegen && xcodegen
-name: Bissfest
+name: VYORA
 options:
   bundleIdPrefix: ch.davidabend
   developmentLanguage: de
@@ -14,11 +14,11 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 packages:
-  BissfestCore:
-    path: Packages/BissfestCore
+  VyoraCore:
+    path: Packages/VyoraCore
 
 targets:
-  Bissfest:
+  VYORA:
     type: application
     platform: iOS
     sources:
@@ -28,11 +28,11 @@ targets:
       - path: App/Privacy/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
-      - package: BissfestCore
+      - package: VyoraCore
     settings:
       base:
         # Bundle-ID: vor dem ersten Hochladen ggf. anpassen, danach nie mehr ändern.
-        PRODUCT_BUNDLE_IDENTIFIER: ch.davidabend.bissfest
+        PRODUCT_BUNDLE_IDENTIFIER: ch.davidabend.vyora
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1"
@@ -43,11 +43,13 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Bissfest
+        CFBundleDisplayName: VYORA
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de]
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSCameraUsageDescription: Bissfest fotografiert deine Mahlzeit, um Bestandteile, Mengen und Nährwerte zu schätzen.
-        NSPhotoLibraryUsageDescription: Bissfest liest das ausgewählte Foto einer Mahlzeit, um Nährwerte zu schätzen.
+        NSCameraUsageDescription: VYORA nutzt die Kamera nur, wenn du eine Mahlzeit scannst. Das Foto hilft, Bestandteile und Mengen zu schätzen. Gespeichert wird erst nach deiner Bestätigung.
+        NSPhotoLibraryUsageDescription: VYORA liest nur das Foto, das du auswählst, um die Mahlzeit zu schätzen.
+        UIUserInterfaceStyle: Dark

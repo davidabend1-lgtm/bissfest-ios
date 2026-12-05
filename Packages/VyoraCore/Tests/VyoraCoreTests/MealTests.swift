@@ -1,5 +1,5 @@
 import XCTest
-@testable import BissfestCore
+@testable import VyoraCore
 
 final class MealTests: XCTestCase {
     let pasta = Per100g(kcal: 150, protein: 5, carbs: 30, fat: 1, fiber: 2)
@@ -55,7 +55,7 @@ final class MealTests: XCTestCase {
         let targets = TargetCalculator.targets(for: .example)
         let bread = FoodItem(name: "Brot", grams: 300, per100g: Per100g(kcal: 250, protein: 8, carbs: 48, fat: 2, fiber: 6))
         let b = DayBalance(meals: [Meal(date: Date(), title: "", type: .lunch, items: [bread])], targets: targets)
-        XCTAssertTrue(b.nextStep.contains("Eiweiß"))
+        XCTAssertTrue(b.nextStep.contains("Protein"))
     }
 
     func testCatalogSearch() {

@@ -1,81 +1,96 @@
 import SwiftUI
 
-struct SettingsView: View {
+/// Einstellungen zur Foto-Analyse: Claude-API-Schlüssel und Analyse-Modus.
+/// Datenschutz, Export und Löschen liegen im Profil.
+struct AnalysisSettingsView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @State private var key = ""
-    @State private var confirmDelete = false
     @State private var mode = AnalysisMode.current
 
+    private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if store.hasAPIKey {
-                        Label("Schlüssel ist gespeichert", systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(Theme.basil)
-                        Button("Schlüssel entfernen", role: .destructive) {
-                            Keychain.setAPIKey(nil)
-                            store.refreshKeyState()
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    SectionLabel("Analyse mit Internet")
+                    Card {
+                        VStack(alignment: .leading, spacing: Theme.Space.m) {
+                            if store.hasAPIKey {
+                                Label("Schlüssel ist gespeichert", systemImage: "checkmark.seal.fill")
+                                    .font(Theme.headline)
+                                    .foregroundStyle(Theme.accent)
+                                Button("Schlüssel entfernen", role: .destructive) {
+                                    Keychain.setAPIKey(nil)
+                                    store.refreshKeyState()
+                                }
+                                .foregroundStyle(Theme.error)
+                            } else {
+                                Text("Claude-API-Schlüssel")
+                                    .font(Theme.headline)
+                                SecureField("sk-ant-…", text: $key)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .padding(Theme.Space.m)
+                                    .background(Theme.surfaceSecondary,
+                                                in: RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
+                                Button("Schlüssel speichern") {
+                                    Keychain.setAPIKey(trimmedKey)
+                                    key = ""
+                                    store.refreshKeyState()
+                                }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .disabled(trimmedKey.isEmpty)
+                                Link("Schlüssel in der Claude Console erstellen",
+                                     destination: URL(string: "https://console.anthropic.com/settings/keys")!)
+                                    .font(Theme.subhead)
+                                    .foregroundStyle(Theme.accent)
+                            }
                         }
-                    } else {
-                        SecureField("sk-ant-…", text: $key)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button("Speichern") {
-                            Keychain.setAPIKey(key.trimmingCharacters(in: .whitespacesAndNewlines))
-                            key = ""
-                            store.refreshKeyState()
+                    }
+                    Text("VYORA schickt das Foto verkleinert direkt an die Claude-API von Anthropic und bekommt nur die Schätzung zurück. Der Schlüssel liegt im Schlüsselbund dieses iPhones. Kosten laufen über dein Anthropic-Konto, je Foto meist unter einem Cent bis wenige Cent.")
+                        .font(Theme.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    SectionLabel("Analyse-Modus")
+                    Card(padding: Theme.Space.s) {
+                        VStack(spacing: 0) {
+                            ForEach(AnalysisMode.allCases, id: \.self) { option in
+                                Button {
+                                    mode = option
+                                    AnalysisMode.current = option
+                                } label: {
+                                    HStack {
+                                        Text(option.label)
+                                            .font(Theme.body)
+                                            .foregroundStyle(Theme.textPrimary)
+                                        Spacer()
+                                        if mode == option {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(Theme.accent)
+                                                .accessibilityHidden(true)
+                                        }
+                                    }
+                                    .padding(Theme.Space.m)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(mode == option ? .isSelected : [])
+                            }
                         }
-                        .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
-                        Link("Schlüssel in der Claude Console erstellen",
-                             destination: URL(string: "https://console.anthropic.com/settings/keys")!)
                     }
-                } header: {
-                    Text("Foto-Analyse (Claude-API)")
-                } footer: {
-                    Text("Bissfest schickt jedes Foto verkleinert direkt an die Claude-API von Anthropic und bekommt nur die Nährwert-Schätzung zurück. Der Schlüssel liegt im Schlüsselbund dieses iPhones. Kosten laufen über dein Anthropic-Konto, je Foto meist unter einem Cent bis wenige Cent.")
-                }
-
-                Section {
-                    Picker("Analyse", selection: $mode) {
-                        ForEach(AnalysisMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .onChange(of: mode) { _, new in AnalysisMode.current = new }
-                } header: {
-                    Text("Foto-Analyse ohne Internet")
-                } footer: {
-                    Text("Ohne Internet erkennt Apples Bilderkennung auf dem iPhone, was auf dem Teller ist, und Bissfest nimmt übliche Portionen aus der eingebauten Liste. Das ist gröber als die Analyse mit Internet. Im Modus „Genau mit Internet“ werden solche Fotos später automatisch genauer geschätzt. „Nur auf dem iPhone“ schickt nie ein Foto ins Internet.")
-                }
-
-                Section("Datenschutz") {
-                    Label("Kein Konto, keine Werbung, keine Analyse-Tools", systemImage: "hand.raised.fill")
-                    Label("Mahlzeiten und Fotos bleiben auf diesem iPhone", systemImage: "iphone")
-                    Button("Alle Daten löschen", role: .destructive) { confirmDelete = true }
-                }
-
-                Section {
-                    Text("Bissfest schätzt. Fotos zeigen nicht alles (Öl, Zucker, Füllungen). Für Diabetes, Nierenerkrankungen, Schwangerschaft, Essstörungen oder Kinder bitte Vorgaben mit Ärztin, Arzt oder Ernährungsfachkraft absprechen.")
-                        .font(.footnote)
-                } header: {
-                    Text("Wichtig")
+                    Text("Ohne Internet erkennt Apples Bilderkennung auf dem iPhone, was auf dem Teller ist, und VYORA nimmt übliche Portionen aus der eingebauten Liste. Das ist gröber. Im Modus „Genau mit Internet“ werden solche Fotos später automatisch genauer geschätzt. „Nur auf dem iPhone“ schickt nie ein Foto ins Internet.")
+                        .font(Theme.footnote)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
-            .navigationTitle("Einstellungen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                }
-            }
-            .confirmationDialog("Alle Mahlzeiten, Fotos und das Profil löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Alles löschen", role: .destructive) {
-                    store.deleteAll()
-                    dismiss()
-                }
-            }
+            .padding(Theme.Space.l)
         }
+        .vyoraScreen()
+        .navigationTitle("Foto-Analyse")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

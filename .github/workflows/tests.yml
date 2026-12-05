@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tests Rechenkern
-        working-directory: Packages/BissfestCore
+        working-directory: Packages/VyoraCore
         run: swift test
 
   ios-build:
@@ -58,14 +58,14 @@ jobs:
       - name: App bauen
         run: |
           xcodebuild build \
-            -project Bissfest.xcodeproj \
-            -scheme Bissfest \
+            -project VYORA.xcodeproj \
+            -scheme VYORA \
             -destination "id=$UDID" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
       - name: Bildschirmfotos im Simulator
         run: |
-          APP=build/Build/Products/Debug-iphonesimulator/Bissfest.app
+          APP=build/Build/Products/Debug-iphonesimulator/VYORA.app
           mkdir -p screenshots
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
@@ -74,13 +74,12 @@ jobs:
           BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
           xcrun simctl launch "$UDID" "$BUNDLE" -demoScreen today
           sleep 20
-          for MODE in light dark; do
-            xcrun simctl ui "$UDID" appearance $MODE
-            for SCREEN in today result week profile onboarding; do
-              xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -demoScreen $SCREEN -AppleLanguages "(de)" -AppleLocale de_DE
-              sleep 6
-              xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}-${MODE}.png"
-            done
+          # VYORA ist in Version 1 nur dunkel.
+          xcrun simctl ui "$UDID" appearance dark
+          for SCREEN in today result nutrition scan planner insights onboarding; do
+            xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -demoScreen $SCREEN -AppleLanguages "(de)" -AppleLocale de_DE
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}.png"
           done
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
       - name: Bildschirmfotos hochladen

@@ -1,8 +1,9 @@
-import BissfestCore
+import VyoraCore
 import SwiftUI
 import UIKit
 
-/// Beispieldaten für Bildschirmfotos (Startargument `-demoScreen today|result|week|profile|onboarding`).
+/// Beispieldaten für Bildschirmfotos
+/// (Startargument `-demoScreen today|result|nutrition|scan|planner|insights|onboarding`).
 /// Nur in Debug-Builds aktiv.
 enum DemoData {
     static var screen: String? {
@@ -15,14 +16,15 @@ enum DemoData {
 
     static var isActive: Bool { screen != nil }
 
-    static let profile = Profile(name: "David", sex: .male, age: 42, heightCm: 180, weightKg: 82,
-                                 activity: .moderate, lifestyle: .strength, goal: .maintain)
+    static let profile = Profile(name: "Alex", sex: .male, age: 38, heightCm: 180, weightKg: 80,
+                                 activity: .moderate, lifestyle: .strength, goal: .maintain,
+                                 focus: .protein)
 
     private static func food(_ name: String, _ g: Double, _ lo: Double, _ hi: Double,
                              _ kcal: Double, _ p: Double, _ c: Double, _ f: Double, _ fiber: Double,
                              _ conf: Confidence = .high) -> FoodItem {
         FoodItem(name: name, grams: g, gramsMin: lo, gramsMax: hi,
-                 per100g: Per100g(kcal: kcal, protein: p, carbs: c, fat: f, fiber: fiber), confidence: conf)
+                 per100g: Per100g(kcal: kcal, protein: p, carbs: c, fat: f, fiber: fiber), confidence: conf, source: .aiPhoto)
     }
 
     static func meals(now: Date = Date()) -> [Meal] {
@@ -59,6 +61,18 @@ enum DemoData {
             result.append(Meal(date: at(i + 1, 13), title: "Tag", type: .lunch, items: [item]))
         }
         return result
+    }
+
+    /// Geplantes Abendessen für heute und zwei Einträge für morgen.
+    static func plans(now: Date = Date()) -> [PlannedMeal] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
+        return [
+            PlannedMeal(day: today, type: .dinner, recipeID: "lachs-bowl"),
+            PlannedMeal(day: tomorrow, type: .breakfast, recipeID: "skyr-bowl"),
+            PlannedMeal(day: tomorrow, type: .lunch, recipeID: "linsen-curry"),
+        ]
     }
 
     static let analysis = FoodAnalysis(

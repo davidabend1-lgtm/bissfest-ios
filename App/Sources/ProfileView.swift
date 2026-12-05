@@ -1,299 +1,521 @@
-import BissfestCore
 import SwiftUI
+import VyoraCore
 
-/// Profil, Tagesvorgaben mit Herleitung, Einstellungen.
-struct ProfileView: View {
+/// Profil & Einstellungen (aus „Heute“ oben rechts): Ziele, Ernährung, Foto-Analyse, Datenschutz.
+struct ProfileSheet: View {
     @Environment(AppStore.self) private var store
-    @State private var showSettings = false
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
+    @State private var exportURL: URL?
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text("Deine Vorgaben")
-                            .font(Theme.serif(32))
-                        Spacer()
-                        Button { showSettings = true } label: {
-                            Image(systemName: "gearshape.fill").font(.title3)
-                        }
-                        .accessibilityLabel("Einstellungen")
-                    }
-                    .padding(.top, 12)
+                VStack(alignment: .leading, spacing: Theme.Space.xxl) {
                     if let profile = store.profile {
                         ProfileEditor(profile: Binding(get: { profile }, set: { store.setProfile($0) }))
                     }
+
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionLabel("Foto-Analyse")
+                        NavigationLink {
+                            AnalysisSettingsView()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Claude-API und Offline-Modus")
+                                    Text(store.hasAPIKey ? "Schlüssel gespeichert" : "Kein Schlüssel: nur grobe Schätzung auf dem iPhone")
+                                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary)
+                            }
+                            .padding(Theme.Space.l)
+                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionLabel("Verbindungen")
+                        Card {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Apple Health")
+                                Text("Nicht verbunden. Optional und für eine spätere Version geplant. VYORA funktioniert vollständig ohne.")
+                                    .font(.footnote).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionLabel("Datenschutz")
+                        VStack(spacing: 0) {
+                            if let exportURL {
+                                ShareLink(item: exportURL) {
+                                    row("Export teilen", detail: "VYORA-Export.json")
+                                }
+                            } else {
+                                Button { exportURL = store.exportFile() } label: {
+                                    row("Daten exportieren", detail: "JSON")
+                                }
+                            }
+                            Divider().overlay(Theme.divider)
+                            Button(role: .destructive) { confirmDelete = true } label: {
+                                Text("Alle Daten löschen")
+                                    .foregroundStyle(Theme.error)
+                                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                            }
+                        }
+                        .padding(.horizontal, Theme.Space.l)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                        Text("Kein Konto, keine Werbung, keine Analyse-Tools. Mahlzeiten, Fotos und Profil bleiben verschlüsselt auf diesem iPhone. Gesundheitsdaten werden weder verkauft noch für KI-Training genutzt.")
+                            .font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
+
+                    Text("VYORA schätzt und gibt keine medizinischen Diagnosen oder Behandlungsempfehlungen. Bei Diabetes, Nierenerkrankungen, Schwangerschaft, Essstörungen oder für Kinder bitte Ziele mit Ärztin, Arzt oder Ernährungsfachkraft absprechen.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 30)
+                .padding(Theme.Space.xl)
+                .foregroundStyle(Theme.textPrimary)
             }
-            .background(Theme.paper.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .vyoraScreen()
+            .navigationTitle("Profil & Einstellungen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            }
+            .confirmationDialog("Alle Mahlzeiten, Pläne, Fotos und das Profil löschen? Das lässt sich nicht rückgängig machen.",
+                                isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Endgültig löschen", role: .destructive) {
+                    store.deleteAll()
+                    dismiss()
+                }
+            }
         }
+        .presentationBackground(Theme.background)
+    }
+
+    private func row(_ title: String, detail: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Theme.textPrimary)
+            Spacer()
+            Text(detail).font(.footnote).foregroundStyle(Theme.textSecondary)
+        }
+        .frame(minHeight: 52)
     }
 }
 
-/// Eingabe der Körperdaten mit sofort sichtbaren Vorgaben.
+/// Ziele, Körperdaten, Ernährung. Wird auch im Onboarding genutzt.
 struct ProfileEditor: View {
     @Binding var profile: Profile
+    var showsBody = true
     @State private var showWhy = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Theme.Space.xxl) {
             targetsCard
 
-            sectionTitle("Was passt zu dir?")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(Lifestyle.allCases, id: \.self) { lifestyle in
-                    LifestyleTile(lifestyle: lifestyle, selected: profile.lifestyle == lifestyle) {
-                        withAnimation(.snappy) { profile.lifestyle = lifestyle }
-                    }
-                }
-            }
-            if profile.age >= 65 && profile.lifestyle == .everyday {
-                Label("Ab 65 empfiehlt die DGE mehr Eiweiß. Tipp: „Ab 65“ wählen.", systemImage: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.tomato)
-            }
-
-            sectionTitle("Ziel")
-            Picker("Ziel", selection: $profile.goal) {
-                ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-
-            sectionTitle("Körper")
-            Card {
-                VStack(spacing: 14) {
-                    TextField("Vorname (optional)", text: $profile.name)
-                        .textContentType(.givenName)
-                    Divider()
-                    Picker("Geschlecht", selection: $profile.sex) {
-                        ForEach(Sex.allCases, id: \.self) { Text($0.label).tag($0) }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel("Was ist dir wichtig?")
+                ChipFlow(items: NutritionFocus.allCases, title: \.shortLabel,
+                         isSelected: { profile.focus == $0 }, onTap: { setFocus($0) })
+                if profile.focus == .weight || profile.goal != .maintain {
+                    Picker("Gewichtsziel", selection: $profile.goal) {
+                        ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    numberRow("Alter", value: Binding(get: { Double(profile.age) }, set: { profile.age = Int($0) }),
-                              range: 14...100, step: 1, unit: "Jahre")
-                    numberRow("Größe", value: $profile.heightCm, range: 130...220, step: 1, unit: "cm")
-                    numberRow("Gewicht", value: $profile.weightKg, range: 35...220, step: 0.5, unit: "kg")
+                    .padding(.top, 4)
                 }
             }
 
-            sectionTitle("Bewegung im Alltag")
-            VStack(spacing: 10) {
-                ForEach(ActivityLevel.allCases, id: \.self) { level in
-                    Button {
-                        withAnimation(.snappy) { profile.activity = level }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(level.label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                Text(level.detail).font(.caption).foregroundStyle(Theme.softText)
-                                    .multilineTextAlignment(.leading)
-                            }
-                            Spacer()
-                            Image(systemName: profile.activity == level ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(profile.activity == level ? Theme.tomato : Theme.softText)
-                        }
-                        .padding(14)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel("Alltag")
+                ChipFlow(items: Lifestyle.allCases, title: \.label,
+                         isSelected: { profile.lifestyle == $0 }, onTap: { profile.lifestyle = $0 })
+                Text(profile.lifestyle.pitch).font(.footnote).foregroundStyle(Theme.textSecondary)
             }
+
+            if showsBody { bodyData }
+
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel("Ernährungsweise")
+                ChipFlow(items: DietPattern.allCases, title: \.label,
+                         isSelected: { profile.diet == $0 }, onTap: { profile.diet = $0 })
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel("Allergien & Ausschlüsse")
+                ChipFlow(items: Allergen.allCases, title: \.label,
+                         isSelected: { profile.exclusions.contains($0) },
+                         onTap: { a in
+                             if profile.exclusions.contains(a) { profile.exclusions.remove(a) } else { profile.exclusions.insert(a) }
+                         })
+                Text("VYORA erkennt Allergene nicht sicher auf Fotos. Ausschlüsse gelten für Rezeptvorschläge.")
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    private func setFocus(_ focus: NutritionFocus) {
+        profile.focus = focus
+        if focus != .weight { profile.goal = .maintain }
+        if focus != .custom { profile.customKcal = nil }
+        if focus == .custom && profile.customKcal == nil {
+            profile.customKcal = TargetCalculator.targets(for: profile).kcal
         }
     }
 
     private var targetsCard: some View {
         let t = TargetCalculator.targets(for: profile)
-        return Card(padding: 20) {
+        return Card(padding: Theme.Space.xl) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(t.kcal.kcalText)
-                        .font(Theme.number(44))
-                        .contentTransition(.numericText())
-                    Text("kcal pro Tag").font(.headline).foregroundStyle(Theme.softText)
+                Toggle(isOn: $profile.showsCalorieBudget) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Kalorienbudget anzeigen")
+                        Text(profile.isMinor ? "Unter 18 nicht verfügbar"
+                             : (profile.showsCalorieBudget ? "An" : "Aus: Fokus auf Nährstoffe und Gewohnheiten"))
+                            .font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
                 }
-                HStack(spacing: 10) {
-                    targetChip("Eiweiß", t.proteinG, Theme.protein)
-                    targetChip("Kohlenh.", t.carbsG, Theme.carbs)
-                    targetChip("Fett", t.fatG, Theme.fat)
-                    targetChip("Ballast.", t.fiberG, Theme.fiber)
+                .disabled(profile.isMinor)
+
+                if profile.calorieBudgetVisible {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("≈ \(Format.kcal(t.kcal))").font(Theme.value())
+                        Text("kcal pro Tag").font(.headline).foregroundStyle(Theme.textSecondary)
+                    }
+                    if profile.focus == .custom {
+                        Stepper(value: Binding(get: { profile.customKcal ?? t.kcal },
+                                               set: { profile.customKcal = $0 }),
+                                in: 1200...4500, step: 50) {
+                            Text("Eigenes Tagesziel").font(.subheadline)
+                        }
+                    }
+                }
+                HStack(spacing: 8) {
+                    target("Protein", t.proteinG)
+                    target("Kohlenhydr.", t.carbsG)
+                    target("Fett", t.fatG)
+                    target("Ballastst.", t.fiberG)
                 }
                 ForEach(t.warnings, id: \.self) { warning in
-                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    Label(warning, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
-                        .foregroundStyle(Theme.tomato)
+                        .foregroundStyle(Theme.warning)
                 }
-                DisclosureGroup("Warum diese Zahlen?", isExpanded: $showWhy) {
+                DisclosureGroup(isExpanded: $showWhy) {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(t.explanation.enumerated()), id: \.offset) { index, step in
                             HStack(alignment: .top, spacing: 10) {
                                 Text("\(index + 1)")
-                                    .font(.caption2.weight(.bold))
+                                    .font(.caption2.weight(.bold).monospacedDigit())
                                     .frame(width: 20, height: 20)
-                                    .background(Theme.tomato.opacity(0.15), in: Circle())
-                                    .foregroundStyle(Theme.tomato)
+                                    .background(Theme.surfaceSecondary, in: Circle())
                                 Text(step).font(.footnote)
                             }
                         }
-                        Text("Quellen: Mifflin et al. 1990; DGE-Referenzwerte für Energie, Protein, Fett, Ballaststoffe; ISSN-Positionspapier Protein und Sport (2017); Morton et al. 2018. Keine medizinische Beratung.")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.softText)
-                            .padding(.top, 4)
+                        Text("Grundlagen: Mifflin et al. 1990; DGE-Referenzwerte; ISSN-Positionspapier Protein und Sport (2017); Morton et al. 2018. Schätzungen, keine medizinische Beratung.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     .padding(.top, 10)
+                } label: {
+                    Text("Wie entstehen diese Ziele?").font(.subheadline.weight(.semibold))
                 }
-                .font(.subheadline.weight(.semibold))
-                .tint(Theme.tomato)
+                .tint(Theme.accent)
             }
         }
-        .animation(.snappy, value: t.kcal)
     }
 
-    private func targetChip(_ title: String, _ value: Double, _ color: Color) -> some View {
-        VStack(spacing: 2) {
-            Text("\(Int(value)) g").font(Theme.number(16, .semibold))
-            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.softText)
+    private func target(_ title: String, _ grams: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text("\(Int(grams)) g").font(.subheadline.weight(.bold).monospacedDigit())
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Theme.surfaceSecondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text).font(Theme.serif(20)).padding(.top, 4)
+    private var bodyData: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionLabel("Körperdaten (optional)")
+            VStack(spacing: 0) {
+                TextField("Vorname (optional)", text: $profile.name)
+                    .textContentType(.givenName)
+                    .frame(minHeight: 52)
+                Divider().overlay(Theme.divider)
+                stepper("Alter", value: Binding(get: { Double(profile.age) }, set: { profile.age = Int($0); profile.usesDefaultBodyData = false }),
+                        range: 14...100, step: 1, unit: "Jahre")
+                Divider().overlay(Theme.divider)
+                stepper("Größe", value: Binding(get: { profile.heightCm }, set: { profile.heightCm = $0; profile.usesDefaultBodyData = false }),
+                        range: 130...220, step: 1, unit: "cm")
+                Divider().overlay(Theme.divider)
+                stepper("Gewicht", value: Binding(get: { profile.weightKg }, set: { profile.weightKg = $0; profile.usesDefaultBodyData = false }),
+                        range: 35...250, step: 0.5, unit: "kg")
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+
+            SectionLabel("Aktivität im Alltag").padding(.top, Theme.Space.s)
+            ChipFlow(items: ActivityLevel.allCases, title: \.label,
+                     isSelected: { profile.activity == $0 }, onTap: { profile.activity = $0 })
+            Text(profile.activity.detail).font(.footnote).foregroundStyle(Theme.textSecondary)
+
+            SectionLabel("Berechnungsgrundlage").padding(.top, Theme.Space.s)
+            ChipFlow(items: Sex.allCases, title: \.label,
+                     isSelected: { profile.sex == $0 }, onTap: { profile.sex = $0 })
+            Text("Nur für die Formel des Grundumsatzes. „Keine Angabe“ rechnet mit dem Mittelwert.")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+        }
     }
 
-    private func numberRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, unit: String) -> some View {
+    private func stepper(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, unit: String) -> some View {
         Stepper(value: value, in: range, step: step) {
             HStack {
                 Text(title)
                 Spacer()
                 Text(step < 1 ? String(format: "%.1f", value.wrappedValue).replacingOccurrences(of: ".", with: ",")
                               : "\(Int(value.wrappedValue))")
-                    .font(Theme.number(17, .semibold))
-                Text(unit).foregroundStyle(Theme.softText)
+                    .font(.body.weight(.semibold).monospacedDigit())
+                Text(unit).foregroundStyle(Theme.textSecondary)
             }
         }
+        .frame(minHeight: 52)
     }
 }
 
-struct LifestyleTile: View {
-    var lifestyle: Lifestyle
-    var selected: Bool
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: lifestyle.symbol)
-                    .font(.title2)
-                    .foregroundStyle(selected ? .white : Theme.tomato)
-                Text(lifestyle.label)
-                    .font(.headline)
-                Text(lifestyle.pitch)
-                    .font(.caption)
-                    .opacity(0.85)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(selected ? .white : Theme.ink)
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-            .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.heroGradient)
-                } else {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// Erster Start: Begrüßung, dann Profil.
+/// Erster Start: Willkommen, Nutzen, Ziel, Angaben (optional), Ernährung, Gut zu wissen.
 struct OnboardingView: View {
     @Environment(AppStore.self) private var store
-    @State private var page = 0
-    @State private var profile = Profile(sex: .female, age: 40, heightCm: 170, weightKg: 70,
-                                         activity: .moderate, lifestyle: .everyday, goal: .maintain)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var step = 0
+    @State private var profile = Profile.defaults()
+    @State private var bodyEntered = false
+
+    private let lastStep = 5
 
     var body: some View {
-        ZStack {
-            Theme.paper.ignoresSafeArea()
-            if page == 0 { welcome } else { setup }
+        VStack(spacing: 0) {
+            if step > 0 {
+                HStack {
+                    Button { step -= 1 } label: {
+                        Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Zurück")
+                    Spacer()
+                    HStack(spacing: 6) {
+                        ForEach(1...lastStep, id: \.self) { i in
+                            Capsule()
+                                .fill(i <= step ? Theme.accent : Theme.divider)
+                                .frame(width: i == step ? 22 : 6, height: 6)
+                        }
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("Schritt \(step) von \(lastStep)")
+                    Spacer()
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                .padding(.horizontal, Theme.Space.m)
+            }
+            ScrollView {
+                Group {
+                    switch step {
+                    case 0: welcome
+                    case 1: value
+                    case 2: focus
+                    case 3: bodyStep
+                    case 4: diet
+                    default: trust
+                    }
+                }
+                .padding(.horizontal, Theme.Space.xxl)
+                .padding(.vertical, Theme.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(spacing: Theme.Space.s) {
+                Button(step == 0 ? "Los geht’s" : step == lastStep ? "VYORA starten" : "Weiter") { next() }
+                    .buttonStyle(PrimaryButtonStyle())
+                if step == 3 {
+                    Button("Überspringen") {
+                        profile.usesDefaultBodyData = true
+                        step += 1
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(.horizontal, Theme.Space.xxl)
+            .padding(.bottom, Theme.Space.l)
         }
-        .animation(.snappy, value: page)
+        .vyoraScreen()
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: step)
+        .interactiveDismissDisabled()
+    }
+
+    private func next() {
+        if step == 3 { profile.usesDefaultBodyData = !bodyEntered }
+        if step < lastStep {
+            step += 1
+        } else {
+            if profile.isMinor { profile.showsCalorieBudget = false }
+            store.setProfile(profile)
+        }
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            Spacer()
-            ZStack {
-                Circle().fill(Theme.heroGradient).frame(width: 96, height: 96)
-                Image(systemName: "fork.knife").font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
+        VStack(spacing: Theme.Space.xxl) {
+            Spacer(minLength: 120)
+            VyoraMark(size: 112)
+            VStack(spacing: Theme.Space.s) {
+                Text("VYORA")
+                    .font(.system(.largeTitle, design: .default).weight(.bold))
+                    .tracking(8)
+                Text("Eat Smart. Live Better.").font(.title3.weight(.medium))
+                Text("Your nutrition. Your rhythm.").font(.subheadline).foregroundStyle(Theme.textSecondary)
             }
-            Text("Bissfest")
-                .font(Theme.serif(52))
-            Text("Fotografier dein Essen. Bissfest erkennt, was auf dem Teller liegt, und sagt dir ehrlich, wie sicher die Schätzung ist.")
-                .font(.title3)
-                .foregroundStyle(Theme.softText)
-            VStack(alignment: .leading, spacing: 14) {
-                feature("camera.viewfinder", "Foto statt Tippen", "Bestandteile und Mengen in Sekunden.")
-                feature("plusminus", "Ehrliche Spanne", "Statt Scheingenauigkeit: Bereich und eine gezielte Rückfrage.")
-                feature("figure.walk.motion", "Vorgaben, die zu dir passen", "Alltag, Sport oder ab 65, nachvollziehbar berechnet.")
-                feature("lock.fill", "Deine Daten bleiben bei dir", "Kein Konto, keine Werbung, alles auf dem iPhone.")
-            }
-            .padding(.top, 8)
-            Spacer()
-            Button("Los geht’s") { page = 1 }
-                .buttonStyle(PrimaryButtonStyle())
+            .accessibilityElement(children: .combine)
         }
-        .padding(26)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var value: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            Text("So hilft dir VYORA").font(Theme.largeTitle)
+            feature("viewfinder", "Erfassen", "Mahlzeit fotografieren. VYORA schätzt Bestandteile und Portionen, du prüfst und bestätigst.")
+            feature("chart.bar", "Verstehen", "Energie, Protein, Kohlenhydrate, Fett und Ballaststoffe, klar und mit Quelle.")
+            feature("calendar", "Planen", "Realistische Vorschläge für deine nächste Mahlzeit, passend zu deinem Tag.")
+        }
     }
 
     private func feature(_ symbol: String, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: Theme.Space.l) {
             Image(systemName: symbol)
-                .font(.headline)
-                .foregroundStyle(Theme.tomato)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline).foregroundStyle(Theme.softText)
+                .font(.title3)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 44, height: 44)
+                .background(Theme.surface, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.title3.weight(.semibold))
+                Text(text).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var focus: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Was ist dir wichtig?").font(Theme.largeTitle)
+                Text("Du kannst das jederzeit ändern.").foregroundStyle(Theme.textSecondary)
+            }
+            VStack(spacing: 10) {
+                ForEach(NutritionFocus.allCases, id: \.self) { f in
+                    Button {
+                        profile.focus = f
+                        if f != .weight { profile.goal = .maintain }
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: profile.focus == f ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(profile.focus == f ? Theme.accent : Theme.textSecondary)
+                                .font(.title3)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(f.label).font(.headline)
+                                Text(f.detail).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal, Theme.Space.l)
+                        .frame(minHeight: 64)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.primary, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.primary, style: .continuous)
+                            .stroke(profile.focus == f ? Theme.accent : Color.clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(profile.focus == f ? .isSelected : [])
+                }
+            }
+            if profile.focus == .weight {
+                Picker("Gewichtsziel", selection: $profile.goal) {
+                    ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+            Card {
+                Toggle(isOn: $profile.showsCalorieBudget) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Kalorienbudget anzeigen").font(.headline)
+                        Text("Aus: Fokus auf Nährstoffe und Gewohnheiten.").font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
+                }
             }
         }
     }
 
-    private var setup: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Ein paar Angaben")
-                    .font(Theme.serif(32))
-                    .padding(.top, 20)
-                Text("Daraus berechnet Bissfest deine Tagesvorgaben. Du kannst alles später ändern.")
-                    .foregroundStyle(Theme.softText)
-                ProfileEditor(profile: $profile)
+    private var bodyStep: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Ein paar Angaben").font(Theme.largeTitle)
+                Text("Optional. Nur für die Schätzung deiner Tagesziele. Ohne Angaben rechnet VYORA mit Standardwerten.")
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 110)
-        }
-        .safeAreaInset(edge: .bottom) {
-            Button("Vorgaben übernehmen") {
-                store.setProfile(profile)
+            ProfileEditor(profile: Binding(get: { profile }, set: { profile = $0; bodyEntered = true }))
+            if profile.isMinor {
+                Text("Für Personen unter 18 zeigt VYORA keine Kalorienziele. Bei Fragen zur Ernährung helfen Fachpersonen.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .padding(.horizontal, 18)
-            .padding(.bottom, 8)
         }
-        .onChange(of: profile.age) { old, new in
-            // Beim Überschreiten der 65 die passenden Werte vorschlagen.
-            if old < 65 && new >= 65 && profile.lifestyle == .everyday { profile.lifestyle = .senior }
+    }
+
+    private var diet: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Ernährung & Unverträglichkeiten").font(Theme.largeTitle)
+                Text("Damit Vorschläge zu dir passen.").foregroundStyle(Theme.textSecondary)
+            }
+            SectionLabel("Ernährungsweise")
+            ChipFlow(items: DietPattern.allCases, title: \.label,
+                     isSelected: { profile.diet == $0 }, onTap: { profile.diet = $0 })
+            SectionLabel("Allergien & Ausschlüsse")
+            ChipFlow(items: Allergen.allCases, title: \.label,
+                     isSelected: { profile.exclusions.contains($0) },
+                     onTap: { a in
+                         if profile.exclusions.contains(a) { profile.exclusions.remove(a) } else { profile.exclusions.insert(a) }
+                     })
+            Text("VYORA erkennt Allergene nicht sicher auf Fotos. Prüfe Zutaten bei Allergien immer selbst.")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
         }
+    }
+
+    private var trust: some View {
+        let t = TargetCalculator.targets(for: profile)
+        return VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            Text("Gut zu wissen").font(Theme.largeTitle)
+            point("Schätzungen, keine Messungen", "Werte aus Fotos sind Näherungen. Du prüfst und änderst alles, bevor es gespeichert wird.")
+            point("Ziele sind Richtwerte", "Sie beruhen auf deinen Angaben und lassen sich jederzeit anpassen oder ausschalten.")
+            point("Keine medizinische Beratung", "Bei Erkrankungen oder besonderen Ernährungsbedürfnissen helfen qualifizierte Fachpersonen.")
+            point("Zugriffe erst bei Bedarf", "Kamera und Fotos fragt VYORA erst, wenn du sie nutzt. Deine Daten bleiben auf dem iPhone.")
+            Card {
+                Text(profile.calorieBudgetVisible
+                     ? "Dein geschätztes Tagesziel: etwa \(Format.kcal(t.kcal)) kcal und \(Int(t.proteinG)) g Protein."
+                     : "Fokus auf Nährstoffe, ohne Kalorienbudget. Protein-Richtwert etwa \(Int(t.proteinG)) g.")
+                    .font(.subheadline)
+            }
+        }
+    }
+
+    private func point(_ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.accent).padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline)
+                Text(text).font(.subheadline).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

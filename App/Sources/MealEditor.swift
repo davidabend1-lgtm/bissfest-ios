@@ -1,7 +1,7 @@
-import BissfestCore
 import SwiftUI
+import VyoraCore
 
-/// Gemeinsamer Inhalt für "Analyse prüfen" und "Mahlzeit bearbeiten".
+/// Gemeinsamer Inhalt für „Prüfen & bestätigen“ und „Mahlzeit bearbeiten“.
 struct MealEditorContent: View {
     @Binding var meal: Meal
     var photo: UIImage?
@@ -11,60 +11,82 @@ struct MealEditorContent: View {
 
     @State private var answeredQuestion: String?
     @State private var showCatalog = false
+    @State private var showHow = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill()
-                    .frame(height: 230)
+                    .frame(height: 200)
                     .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                    .padding(.top, 8)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                    .padding(.top, Theme.Space.s)
+                    .accessibilityLabel("Foto der Mahlzeit")
             }
 
             TextField("Name der Mahlzeit", text: $meal.title)
-                .font(Theme.serif(26))
+                .font(Theme.title)
 
-            summary
+            if meal.source.isEstimate {
+                Text("\(meal.items.count) Bestandteile erkannt. Passe Mengen an, entferne Falsches und ergänze, was fehlt.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+            }
 
             if let analysis, !analysis.questionText.isEmpty, answeredQuestion == nil {
                 questionCard(analysis)
             }
 
             if let note = meal.note {
-                Label(note, systemImage: "lightbulb")
+                Label(note, systemImage: "info.circle")
                     .font(.footnote)
-                    .foregroundStyle(Theme.softText)
+                    .foregroundStyle(Theme.textSecondary)
             }
 
-            Picker("Mahlzeit", selection: $meal.type) {
-                ForEach(MealType.allCases, id: \.self) { Text($0.label).tag($0) }
+            VStack(spacing: 0) {
+                ForEach($meal.items) { $item in
+                    ItemRow(item: $item) {
+                        let id = item.id
+                        meal.items.removeAll { $0.id == id }
+                    }
+                    Divider().overlay(Theme.divider)
+                }
+                Button {
+                    showCatalog = true
+                } label: {
+                    Label("Fehlendes hinzufügen", systemImage: "plus")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .foregroundStyle(Theme.accent)
             }
-            .pickerStyle(.segmented)
+            .padding(.horizontal, Theme.Space.l)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            .sheet(isPresented: $showCatalog) {
+                CatalogPicker { meal.items.append($0) }
+            }
 
-            Text("Bestandteile")
-                .font(Theme.serif(20))
-                .padding(.top, 4)
-            ForEach($meal.items) { $item in
-                ItemRow(item: $item) {
-                    meal.items.removeAll { $0.id == item.id }
+            summary
+
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel("Speichern als")
+                FlowLayout(spacing: 8) {
+                    ForEach(MealType.allCases, id: \.self) { type in
+                        Chip(title: type.label, selected: meal.type == type) { meal.type = type }
+                    }
                 }
             }
-            Button("Lebensmittel hinzufügen", systemImage: "plus.circle.fill") { showCatalog = true }
-                .font(.subheadline.weight(.semibold))
-                .sheet(isPresented: $showCatalog) {
-                    CatalogPicker { meal.items.append($0) }
-                }
 
             if let onReanalyze {
                 Card {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Stimmt etwas nicht?")
-                            .font(.headline)
-                        TextField("z. B. „Vollkornnudeln, ohne Käse“", text: $hint, axis: .vertical)
-                            .textFieldStyle(.roundedBorder)
-                        Button("Mit Hinweis neu schätzen", systemImage: "arrow.clockwise", action: onReanalyze)
+                        Text("Stimmt etwas nicht?").font(.headline)
+                        TextField("z. B. mit Vollkornnudeln, ohne Käse", text: $hint, axis: .vertical)
+                            .padding(12)
+                            .background(Theme.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Button("Mit Beschreibung neu schätzen", systemImage: "arrow.clockwise", action: onReanalyze)
                             .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
                             .disabled(hint.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
@@ -75,141 +97,157 @@ struct MealEditorContent: View {
     private var summary: some View {
         let n = meal.nutrients
         let range = meal.kcalRange
-        return Card {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("≈ \(n.kcal.kcalText)")
-                        .font(Theme.number(40))
-                        .contentTransition(.numericText())
-                    Text("kcal").font(.headline).foregroundStyle(Theme.softText)
+        return Card(padding: 18) {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                HStack(alignment: .lastTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        SectionLabel(meal.source.isEstimate ? "Summe (geschätzt)" : "Summe")
+                        Text("≈ \(Format.kcal(n.kcal)) kcal")
+                            .font(Theme.value(.title))
+                            .contentTransition(.numericText())
+                    }
                     Spacer()
                     ConfidenceBadge(confidence: meal.confidence)
                 }
                 if range.upperBound - range.lowerBound >= 10 {
-                    Text("Wahrscheinlich zwischen \(range.lowerBound.kcalText) und \(range.upperBound.kcalText) kcal")
+                    Text("Wahrscheinlich \(Format.kcal(range.lowerBound))–\(Format.kcal(range.upperBound)) kcal")
                         .font(.footnote)
-                        .foregroundStyle(Theme.softText)
+                        .foregroundStyle(Theme.textSecondary)
                 }
-                HStack(spacing: 10) {
-                    chip("Eiweiß", n.protein, Theme.protein)
-                    chip("Kohlenh.", n.carbs, Theme.carbs)
-                    chip("Fett", n.fat, Theme.fat)
-                    chip("Ballast.", n.fiber, Theme.fiber)
+                HStack {
+                    macro("Protein", n.protein)
+                    macro("Kohlenhydr.", n.carbs)
+                    macro("Fett", n.fat)
+                    macro("Ballastst.", n.fiber)
                 }
+                DisclosureGroup(isExpanded: $showHow) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        explanation("Portionen", meal.source.isEstimate
+                                    ? "vom Foto geschätzt. Gramm-Angaben sind Näherungen, keine Messung."
+                                    : "aus Standardportionen oder deiner Eingabe.")
+                        explanation("Nährwerte je 100 g", meal.source == .aiPhoto
+                                    ? "von der KI nach üblichen Nährwerttabellen geschätzt."
+                                    : "aus der eingebauten Lebensmittel-Liste (gerundete Richtwerte).")
+                        explanation("Spanne", "ergibt sich aus der Unsicherheit jeder Portion. Bestätigte Mengen haben keine Spanne.")
+                    }
+                    .padding(.top, 8)
+                } label: {
+                    Text("Wie entsteht die Schätzung?").font(.subheadline.weight(.semibold))
+                }
+                .tint(Theme.accent)
             }
         }
         .animation(.snappy, value: n.kcal)
     }
 
-    private func chip(_ title: String, _ value: Double, _ color: Color) -> some View {
-        VStack(spacing: 2) {
-            Text("\(Int(value.rounded())) g").font(Theme.number(16, .semibold))
-            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.softText)
+    private func macro(_ title: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(Theme.textSecondary)
+            Text("≈ \(Int(value.rounded())) g").font(.headline.monospacedDigit())
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func explanation(_ title: String, _ text: String) -> some View {
+        Text("**\(title):** \(text)")
+            .font(.footnote)
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Eine Rückfrage statt Scheingenauigkeit.
     private func questionCard(_ analysis: FoodAnalysis) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Label("Eine Frage macht es genauer", systemImage: "questionmark.bubble.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Theme.tomato)
-                Text(analysis.questionText)
-                    .font(.headline)
-                FlowButtons(options: analysis.questionOptions.map(\.label)) { index in
-                    let option = analysis.questionOptions[index]
-                    withAnimation(.snappy) {
-                        if option.kcalDelta != 0 || option.fatDelta != 0 {
-                            meal.items.append(FoodAnalysis.adjustmentItem(for: option))
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Label("Rückfrage", systemImage: "questionmark.circle")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.warning)
+            Text(analysis.questionText).font(.headline)
+            FlowLayout(spacing: 8) {
+                ForEach(Array(analysis.questionOptions.enumerated()), id: \.offset) { _, option in
+                    Chip(title: option.label, selected: false) {
+                        withAnimation(.snappy) {
+                            if option.kcalDelta != 0 || option.fatDelta != 0 {
+                                meal.items.append(FoodAnalysis.adjustmentItem(for: option))
+                            }
+                            answeredQuestion = option.label
                         }
-                        answeredQuestion = option.label
                     }
                 }
             }
         }
-        .transition(.scale.combined(with: .opacity))
+        .padding(Theme.Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).stroke(Theme.warning.opacity(0.35)))
     }
 }
 
-/// Antwort-Knöpfe nebeneinander, bei Platzmangel untereinander.
-struct FlowButtons: View {
-    var options: [String]
-    var onSelect: (Int) -> Void
-
-    var body: some View {
-        ViewThatFits {
-            HStack(spacing: 8) { buttons }
-            VStack(alignment: .leading, spacing: 8) { buttons }
-        }
-    }
-
-    @ViewBuilder private var buttons: some View {
-        ForEach(Array(options.enumerated()), id: \.offset) { index, label in
-            Button(label) { onSelect(index) }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Theme.track, in: Capsule())
-                .foregroundStyle(Theme.ink)
-        }
-    }
-}
-
-/// Ein Bestandteil mit Mengen-Regler.
+/// Ein Bestandteil: Sicherheit, Menge in 10-g-Schritten oder per Regler, Entfernen.
 struct ItemRow: View {
     @Binding var item: FoodItem
     var onDelete: () -> Void
 
     private var sliderMax: Double { max(300, (item.gramsMax * 2).rounded(to: 50)) }
+    private var isConfirmed: Bool { item.gramsMin == item.gramsMax }
 
     var body: some View {
-        Card(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name).font(.subheadline.weight(.semibold))
-                        Text(gramsText)
-                            .font(.caption)
-                            .foregroundStyle(Theme.softText)
-                    }
-                    Spacer()
-                    Text("\(item.nutrients.kcal.kcalText) kcal")
-                        .font(Theme.number(16, .semibold))
-                    Button(action: onDelete) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Theme.softText.opacity(0.6))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(item.name) entfernen")
-                }
-                if item.per100g.kcal > 0 {
-                    HStack(spacing: 10) {
-                        Slider(value: Binding(get: { item.grams }, set: { item.setGrams(($0 / 5).rounded() * 5) }),
-                               in: 0...sliderMax)
-                            .tint(Theme.tomato)
-                        Button {
-                            item.confirm()
-                        } label: {
-                            Image(systemName: item.gramsMin == item.gramsMax ? "checkmark.seal.fill" : "scalemass")
-                                .foregroundStyle(item.gramsMin == item.gramsMax ? Theme.basil : Theme.softText)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Menge stimmt")
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name).font(.headline)
+                    if item.source?.isEstimate ?? false || item.confidence != .high {
+                        ConfidenceBadge(confidence: item.confidence)
+                    } else if let source = item.source {
+                        Text(source.label).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
+                Spacer()
+                Text("≈ \(Format.kcal(item.nutrients.kcal)) kcal")
+                    .font(.headline.monospacedDigit())
             }
+            if item.per100g.kcal > 0 || item.per100g.fat > 0 {
+                HStack(spacing: 4) {
+                    stepButton("minus", "\(item.name): Menge verringern") { item.setGrams(max(5, item.grams - 10)) }
+                    Text(gramsText)
+                        .font(.subheadline.monospacedDigit())
+                        .frame(minWidth: 84)
+                    stepButton("plus", "\(item.name): Menge erhöhen") { item.setGrams(item.grams + 10) }
+                    Spacer()
+                    Button(isConfirmed ? "Bestätigt" : "Menge stimmt") { item.confirm() }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(isConfirmed ? Theme.accent : Theme.textSecondary)
+                        .disabled(isConfirmed)
+                        .frame(minHeight: 44)
+                }
+                Slider(value: Binding(get: { item.grams }, set: { item.setGrams(($0 / 5).rounded() * 5) }),
+                       in: 0...sliderMax)
+                    .accessibilityLabel("\(item.name), Menge in Gramm")
+            }
+            Button(role: .destructive, action: onDelete) {
+                Text("Entfernen").font(.footnote.weight(.semibold))
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .frame(minHeight: 32)
+            .accessibilityLabel("\(item.name) entfernen")
         }
+        .padding(.vertical, Theme.Space.m)
+    }
+
+    private func stepButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.bold))
+                .frame(width: 40, height: 40)
+                .background(Theme.surfaceSecondary, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var gramsText: String {
         let g = Int(item.grams.rounded())
-        if item.gramsMax - item.gramsMin >= 5 {
-            return "≈ \(g) g (\(Int(item.gramsMin.rounded()))–\(Int(item.gramsMax.rounded())) g) · \(item.confidence.label)"
-        }
+        if item.gramsMax - item.gramsMin >= 5 { return "≈ \(g) g" }
         return "\(g) g"
     }
 }
@@ -224,11 +262,12 @@ struct MealEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State var meal: Meal
     @State private var hint = ""
+    @State private var confirmDelete = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: Theme.Space.m) {
                     if meal.isPending {
                         Card {
                             VStack(alignment: .leading, spacing: 8) {
@@ -236,16 +275,20 @@ struct MealEditorSheet: View {
                                     .font(.subheadline.weight(.semibold))
                                 Button("Schätzung so lassen") { meal.pendingAnalysis = nil }
                                     .font(.subheadline)
+                                    .frame(minHeight: 44)
                             }
                         }
-                        .padding(.top, 8)
+                        .padding(.top, Theme.Space.s)
                     }
                     MealEditorContent(meal: $meal, photo: PhotoStore.image(for: meal.photoFile), analysis: nil, hint: $hint)
+                    Button("Mahlzeit löschen", role: .destructive) { confirmDelete = true }
+                        .foregroundStyle(Theme.error)
+                        .frame(maxWidth: .infinity, minHeight: 48)
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 30)
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.bottom, Theme.Space.section)
             }
-            .background(Theme.paper.ignoresSafeArea())
+            .vyoraScreen()
             .navigationTitle(meal.date.formatted(date: .abbreviated, time: .shortened))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -258,14 +301,14 @@ struct MealEditorSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Mahlzeit löschen", role: .destructive) {
-                        store.delete(meal)
-                        dismiss()
-                    }
-                    .foregroundStyle(.red)
+            }
+            .confirmationDialog("Diese Mahlzeit löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Löschen", role: .destructive) {
+                    store.delete(meal)
+                    dismiss()
                 }
             }
         }
+        .presentationBackground(Theme.background)
     }
 }

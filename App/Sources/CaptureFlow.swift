@@ -1,6 +1,6 @@
-import BissfestCore
 import PhotosUI
 import SwiftUI
+import VyoraCore
 
 enum CaptureSource {
     case camera, library, demo
@@ -16,6 +16,8 @@ struct CaptureFlow: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var request: CaptureRequest
+    /// Nach dem Speichern (z. B. zu „Heute“ wechseln).
+    var onSaved: () -> Void = {}
 
     @State private var image: UIImage?
     @State private var pickerItem: PhotosPickerItem?
@@ -36,20 +38,27 @@ struct CaptureFlow: View {
                             .padding(.horizontal, 18)
                             .padding(.bottom, 110)
                     }
-                    .background(Theme.paper.ignoresSafeArea())
+                    .vyoraScreen()
                     .safeAreaInset(edge: .bottom) {
-                        Button("Speichern") { save() }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .padding(.horizontal, 18)
-                            .padding(.bottom, 8)
-                            .disabled(draft.wrappedValue.items.isEmpty)
+                        VStack(spacing: 6) {
+                            Button("Als \(draft.wrappedValue.type.label) speichern") { save() }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .disabled(draft.wrappedValue.items.isEmpty)
+                            Text("Erst nach dem Speichern landet die Mahlzeit im Tagebuch.")
+                                .font(.caption)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        .padding(.horizontal, Theme.Space.xl)
+                        .padding(.top, Theme.Space.s)
+                        .padding(.bottom, Theme.Space.s)
+                        .background(Theme.background)
                     }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Abbrechen") { dismiss() }
+                            Button("Verwerfen") { dismiss() }
                         }
                     }
-                    .navigationTitle("Prüfen")
+                    .navigationTitle("Prüfen & bestätigen")
                     .navigationBarTitleDisplayMode(.inline)
                     .overlay {
                         if isAnalyzing { AnalyzingOverlay(image: image) }
@@ -68,7 +77,7 @@ struct CaptureFlow: View {
                 }
                 .ignoresSafeArea()
             } else {
-                Theme.paper.ignoresSafeArea()
+                Theme.background.ignoresSafeArea()
             }
         }
         .photosPicker(isPresented: $showLibrary, selection: $pickerItem, matching: .images)
@@ -98,25 +107,33 @@ struct CaptureFlow: View {
     }
 
     private func failure(_ text: String, image: UIImage) -> some View {
-        VStack(spacing: 20) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            Spacer()
             Image(uiImage: image).resizable().scaledToFill()
-                .frame(width: 220, height: 220)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            Text(text)
-                .multilineTextAlignment(.center)
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                .accessibilityHidden(true)
+            Label("Das hat nicht geklappt", systemImage: "exclamationmark.triangle.fill")
                 .font(.headline)
-            Button("Noch einmal versuchen") {
-                errorText = nil
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            Button("Ohne Analyse eintragen") {
+                .foregroundStyle(Theme.warning)
+            Text(text)
+                .font(.body)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button("Noch einmal versuchen") { errorText = nil }
+                .buttonStyle(PrimaryButtonStyle())
+            Button("Lebensmittel manuell eintragen") {
                 draft = Meal(date: Date(), title: "Mahlzeit", type: MealType.suggested(hour: hour), items: [])
             }
-            Button("Abbrechen", role: .cancel) { dismiss() }
+            .buttonStyle(SecondaryButtonStyle())
+            Button("Abbrechen") { dismiss() }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Theme.textSecondary)
         }
-        .padding(28)
+        .padding(Theme.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.paper.ignoresSafeArea())
+        .vyoraScreen()
     }
 
     private var hour: Int { Calendar.current.component(.hour, from: Date()) }
@@ -132,7 +149,9 @@ struct CaptureFlow: View {
         do {
             let result = try await FoodAnalyzer.analyze(image, hint: hint)
             guard result.isFood else {
-                errorText = result.note.isEmpty ? "Auf dem Foto ist kein Essen zu erkennen." : result.note
+                errorText = result.note.isEmpty
+                    ? "Auf dem Foto ist kein Essen zu erkennen. Versuche es mit dem ganzen Teller im Bild und mehr Licht."
+                    : result.note
                 draft = nil
                 return
             }
@@ -162,11 +181,11 @@ struct CaptureFlow: View {
         analysis = nil
         var note: String
         if pending {
-            note = "Ohne Internet grob geschätzt. Sobald du online bist, schätzt Bissfest das Foto automatisch genauer."
+            note = "Ohne Internet grob auf dem iPhone geschätzt. Sobald du online bist, schätzt VYORA das Foto automatisch genauer."
         } else if AnalysisMode.current == .onDeviceOnly {
-            note = "Auf dem iPhone grob geschätzt. Bitte Mengen mit dem Regler prüfen."
+            note = "Auf dem iPhone grob geschätzt. Bitte Bestandteile und Mengen prüfen."
         } else {
-            note = "Auf dem iPhone grob geschätzt. Mit einem API-Schlüssel (Einstellungen) wird die Analyse genauer."
+            note = "Auf dem iPhone grob geschätzt. Mit einem API-Schlüssel (Profil > Foto-Analyse) wird die Analyse genauer."
         }
         if result.items.isEmpty {
             note += " Nichts Bestimmtes erkannt: bitte unten Lebensmittel hinzufügen."
@@ -190,45 +209,64 @@ struct CaptureFlow: View {
             meal.photoFile = PhotoStore.save(image)
         }
         store.upsert(meal)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        onSaved()
         dismiss()
     }
 }
 
-/// Foto mit wanderndem Scan-Streifen und wechselnden Hinweisen, während die Analyse läuft.
+/// Ruhiger Analyse-Zustand: zeigt Schritte, behauptet keine Sicherheit.
 struct AnalyzingOverlay: View {
     var image: UIImage
-    @State private var scan = false
     @State private var step = 0
-    private let steps = ["Erkenne Bestandteile …", "Schätze Portionen am Tellerrand …", "Suche verstecktes Fett …", "Rechne Nährwerte …"]
-    private let timer = Timer.publish(every: 1.6, on: .main, in: .common).autoconnect()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let steps = ["Bildqualität prüfen", "Lebensmittel erkennen", "Portionen schätzen", "Nährwerte berechnen"]
+    private let timer = Timer.publish(every: 1.4, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 26) {
+        VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+            Spacer()
             Image(uiImage: image).resizable().scaledToFill()
-                .frame(width: 260, height: 260)
-                .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                .overlay {
-                    GeometryReader { geo in
-                        LinearGradient(colors: [.clear, Theme.saffron.opacity(0.65), .clear],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: 70)
-                            .offset(y: scan ? geo.size.height - 35 : -35)
+                .frame(width: 140, height: 140)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .opacity(reduceMotion ? 1 : (step % 2 == 0 ? 1 : 0.75))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.2), value: step)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Mahlzeit wird analysiert").font(Theme.title)
+                Text("Das Ergebnis ist eine Schätzung, die du gleich prüfst.")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Card {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, title in
+                        HStack(spacing: Theme.Space.m) {
+                            Group {
+                                if index < step {
+                                    Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                                } else if index == step {
+                                    ProgressView().tint(Theme.accent)
+                                } else {
+                                    Image(systemName: "circle").foregroundStyle(Theme.textSecondary)
+                                }
+                            }
+                            .frame(width: 22)
+                            Text(title).foregroundStyle(index <= step ? Theme.textPrimary : Theme.textSecondary)
+                        }
+                        .frame(minHeight: 44)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
                 }
-                .shadow(color: Theme.tomato.opacity(0.3), radius: 24, y: 10)
-            Text(steps[step % steps.count])
-                .font(Theme.serif(22, .semibold))
-                .contentTransition(.opacity)
-                .animation(.easeInOut, value: step)
-            ProgressView().tint(Theme.tomato)
+            }
+            Spacer()
         }
+        .padding(Theme.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.paper.opacity(0.97).ignoresSafeArea())
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { scan = true }
-        }
-        .onReceive(timer) { _ in step += 1 }
+        .background(Theme.background.opacity(0.98).ignoresSafeArea())
+        .foregroundStyle(Theme.textPrimary)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Mahlzeit wird analysiert. \(steps[min(step, steps.count - 1)]).")
+        .onReceive(timer) { _ in if step < steps.count - 1 { step += 1 } }
     }
 }
 

@@ -1,4 +1,4 @@
-import BissfestCore
+import VyoraCore
 import Foundation
 import Network
 import Observation
@@ -85,6 +85,6 @@ final class Connectivity {
                 if online && wasOffline { self.onBecameOnline?() }
             }
         }
-        monitor.start(queue: DispatchQueue(label: "Bissfest.Connectivity"))
+        monitor.start(queue: DispatchQueue(label: "VYORA.Connectivity"))
     }
 }

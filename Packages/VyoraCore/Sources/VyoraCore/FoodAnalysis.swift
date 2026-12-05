@@ -97,7 +97,7 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
                 per100g: Per100g(kcal: clamp(i.kcalPer100g, 0, 900), protein: clamp(i.proteinPer100g, 0, 100),
                                  carbs: clamp(i.carbsPer100g, 0, 100), fat: clamp(i.fatPer100g, 0, 100),
                                  fiber: clamp(i.fiberPer100g, 0, 100)),
-                confidence: i.confidence)
+                confidence: i.confidence, source: .aiPhoto)
         }
         return Meal(date: date, title: title, type: type, items: foodItems, photoFile: photoFile,
                     note: note.isEmpty ? nil : note)
@@ -108,7 +108,7 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
         FoodItem(name: option.label, grams: 100,
                  per100g: Per100g(kcal: option.kcalDelta, protein: option.proteinDelta,
                                   carbs: option.carbsDelta, fat: option.fatDelta, fiber: 0),
-                 confidence: .medium)
+                 confidence: .medium, source: .aiPhoto)
     }
 }
 
@@ -127,7 +127,7 @@ public enum ClaudeFoodRequest {
     public static let fallbackBeta = "server-side-fallback-2026-07-01"
 
     public static let systemPrompt = """
-    Du bist die Nährwert-Analyse der App Bissfest. Du bekommst ein Foto einer Mahlzeit \
+    Du bist die Nährwert-Analyse der App VYORA. Du bekommst ein Foto einer Mahlzeit \
     (manchmal mit einem Hinweis der Person) und schätzt die Bestandteile, ihre Mengen in Gramm \
     und die Nährwerte je 100 g.
 
@@ -150,6 +150,8 @@ public enum ClaudeFoodRequest {
     - note: ein kurzer hilfreicher Satz (z. B. was du angenommen hast), sonst leer.
     - Ist kein Essen oder Getränk zu sehen: is_food false, items leer, und in note ein freundlicher Satz.
     - Hinweise der Person haben Vorrang vor deiner Einschätzung des Fotos.
+    - Leite keine Allergene als sicher aus dem Foto ab und behaupte keine exakten Grammzahlen: \
+    Mengen sind immer Schätzungen mit Spanne.
     """
 
     public static var outputSchema: [String: Any] {

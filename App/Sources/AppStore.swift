@@ -1,5 +1,5 @@
-import BissfestCore
 import Foundation
+import VyoraCore
 import Observation
 import UIKit
 
@@ -9,6 +9,10 @@ import UIKit
 final class AppStore {
     private(set) var profile: Profile?
     private(set) var meals: [Meal] = []
+    private(set) var plans: [PlannedMeal] = []
+    /// Ausgeblendete Einblicke (IDs) und aktivierte Kategorien.
+    private(set) var dismissedInsights: Set<String> = []
+    private(set) var insightCategories: Set<InsightCategory> = Set(InsightCategory.allCases.filter(\.enabledByDefault))
     var hasAPIKey: Bool = Keychain.apiKey != nil
 
     let isDemo: Bool
@@ -18,6 +22,7 @@ final class AppStore {
         if demo {
             profile = DemoData.profile
             meals = DemoData.meals()
+            plans = DemoData.plans()
             hasAPIKey = true
         } else {
             load()
@@ -35,6 +40,76 @@ final class AppStore {
 
     func balance(on day: Date) -> DayBalance? {
         targets.map { DayBalance(meals: meals(on: day), targets: $0) }
+    }
+
+    // MARK: Planer
+
+    func plans(on day: Date) -> [PlannedMeal] {
+        let cal = Calendar.current
+        return plans.filter { cal.isDate($0.day, inSameDayAs: day) }
+    }
+
+    /// Geplant und noch nicht gegessen (Slot ohne Eintrag).
+    func openPlans(on day: Date) -> [PlannedMeal] {
+        let logged = Set(meals(on: day).map(\.type))
+        return plans(on: day).filter { !logged.contains($0.type) }
+    }
+
+    func plannedNutrients(on day: Date) -> Nutrients {
+        openPlans(on: day).reduce(.zero) { $0 + $1.nutrients }
+    }
+
+    func plan(_ recipe: Recipe, type: MealType, on day: Date, servings: Double) {
+        let start = Calendar.current.startOfDay(for: day)
+        plans.removeAll { Calendar.current.isDate($0.day, inSameDayAs: start) && $0.type == type }
+        plans.append(PlannedMeal(day: start, type: type, recipeID: recipe.id, servings: servings))
+        save()
+    }
+
+    func removePlan(_ plan: PlannedMeal) {
+        plans.removeAll { $0.id == plan.id }
+        save()
+    }
+
+    /// Rezept als gegessen eintragen (eine oder mehrere Portionen).
+    func log(_ recipe: Recipe, type: MealType, servings: Double, at date: Date = Date()) {
+        upsert(Meal(date: date, title: recipe.title, type: type, items: recipe.items(servings: servings)))
+    }
+
+    // MARK: Einblicke
+
+    func dismissInsight(_ id: String) {
+        dismissedInsights.insert(id)
+        save()
+    }
+
+    func restoreInsights() {
+        dismissedInsights = []
+        save()
+    }
+
+    func setInsightCategory(_ category: InsightCategory, enabled: Bool) {
+        if enabled { insightCategories.insert(category) } else { insightCategories.remove(category) }
+        save()
+    }
+
+    // MARK: Export
+
+    /// Alle Daten als lesbares JSON (für „Daten exportieren“).
+    func exportFile() -> URL? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        let snapshot = Snapshot(profile: profile, meals: meals, plans: plans,
+                                dismissedInsights: dismissedInsights, insightCategories: insightCategories)
+        guard let data = try? encoder.encode(snapshot) else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Export.json")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
     }
 
     func setProfile(_ newValue: Profile?) {
@@ -61,6 +136,9 @@ final class AppStore {
 
     func deleteAll() {
         for meal in meals { delete(meal) }
+        plans = []
+        dismissedInsights = []
+        insightCategories = Set(InsightCategory.allCases.filter(\.enabledByDefault))
         setProfile(nil)
     }
 
@@ -116,12 +194,15 @@ final class AppStore {
     private struct Snapshot: Codable {
         var profile: Profile?
         var meals: [Meal]
+        var plans: [PlannedMeal]?
+        var dismissedInsights: Set<String>?
+        var insightCategories: Set<InsightCategory>?
     }
 
     private static var fileURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("bissfest.json")
+        return dir.appendingPathComponent("vyora.json")
     }
 
     private func load() {
@@ -129,11 +210,15 @@ final class AppStore {
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
         profile = snapshot.profile
         meals = snapshot.meals
+        plans = snapshot.plans ?? []
+        dismissedInsights = snapshot.dismissedInsights ?? []
+        if let categories = snapshot.insightCategories { insightCategories = categories }
     }
 
     private func save() {
         guard !isDemo else { return }
-        let snapshot = Snapshot(profile: profile, meals: meals)
+        let snapshot = Snapshot(profile: profile, meals: meals, plans: plans,
+                                dismissedInsights: dismissedInsights, insightCategories: insightCategories)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         // Verschlüsselt, solange das iPhone gesperrt ist.
         try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])

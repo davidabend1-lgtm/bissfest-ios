@@ -1,6 +1,6 @@
-# Bissfest ohne Mac testen (Windows-PC + kostenlose Apple-ID)
+# VYORA ohne Mac testen (Windows-PC + kostenlose Apple-ID)
 
-So kommt Bissfest auf dein iPhone, ohne Mac und ohne bezahltes Entwicklerkonto. GitHub baut die App, du installierst sie mit dem Gratis-Programm **Sideloadly** und deiner normalen Apple-ID.
+So kommt VYORA auf dein iPhone, ohne Mac und ohne bezahltes Entwicklerkonto. GitHub baut die App, du installierst sie mit dem Gratis-Programm **Sideloadly** und deiner normalen Apple-ID.
 
 ## Was du wissen solltest
 
@@ -26,19 +26,19 @@ So kommt Bissfest auf dein iPhone, ohne Mac und ohne bezahltes Entwicklerkonto. 
 ## App herunterladen
 
 1. Auf GitHub im Repository rechts auf **Releases** und dort **Testversion** öffnen.
-2. **Bissfest.ipa** herunterladen. Dort liegt immer der neueste Stand von `main`.
+2. **VYORA.ipa** herunterladen. Dort liegt immer der neueste Stand von `main`.
 
-(Alternativ: **Actions > Testversion (.ipa)** > neuester Lauf > Artefakt **Bissfest-ipa**. Das ist eine ZIP-Datei, darin liegt die .ipa.)
+(Alternativ: **Actions > Testversion (.ipa)** > neuester Lauf > Artefakt **VYORA-ipa**. Das ist eine ZIP-Datei, darin liegt die .ipa.)
 
 ## Installieren
 
 1. Sideloadly öffnen. Oben sollte dein iPhone stehen.
-2. Die Datei **Bissfest.ipa** in das Sideloadly-Fenster ziehen.
+2. Die Datei **VYORA.ipa** in das Sideloadly-Fenster ziehen.
 3. Bei **Apple account** deine Apple-ID eintragen und auf **Start** klicken. Passwort eingeben, bei Zwei-Faktor-Code den Code vom iPhone eintragen.
    Sideloadly meldet sich damit bei Apple an, um die App für dein Gerät zu signieren. Wer vorsichtig ist, legt dafür eine zweite, kostenlose Apple-ID an.
 4. Warten bis „Done“ erscheint.
 5. Auf dem iPhone: **Einstellungen > Allgemein > VPN und Geräteverwaltung**, deine Apple-ID antippen und **Vertrauen**.
-6. Bissfest öffnen, Profil anlegen, unter **Ich > Einstellungen** den Claude-API-Schlüssel eintragen.
+6. VYORA öffnen, Profil anlegen, unter **Profil > Foto-Analyse** (Symbol oben rechts auf „Heute“) den Claude-API-Schlüssel eintragen.
 
 ## Nach 7 Tagen erneuern
 

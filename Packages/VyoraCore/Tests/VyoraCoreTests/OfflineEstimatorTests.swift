@@ -1,5 +1,5 @@
 import XCTest
-@testable import BissfestCore
+@testable import VyoraCore
 
 final class OfflineEstimatorTests: XCTestCase {
     func testAllKeywordsPointToCatalog() {

@@ -1,291 +1,322 @@
-import BissfestCore
 import SwiftUI
+import VyoraCore
 
+/// Heute: Wo stehe ich, und was hilft als Nächstes?
 struct TodayView: View {
     @Environment(AppStore.self) private var store
     var onCapture: (CaptureSource) -> Void
+    var onOpenTab: (AppTab) -> Void
 
-    @State private var showSourceDialog = false
     @State private var editing: Meal?
     @State private var showManual = false
+    @State private var showRepeat = false
+    @State private var showProfile = false
+    @State private var recipe: RecipeSelection?
 
     private var today: Date { Date() }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
                     header
-                    if store.pendingCount > 0 {
-                        Card {
-                            Label(store.pendingCount == 1
-                                  ? "1 Foto ist offline grob geschätzt und wird genauer, sobald Internet da ist."
-                                  : "\(store.pendingCount) Fotos sind offline grob geschätzt und werden genauer, sobald Internet da ist.",
-                                  systemImage: "icloud.slash")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.softText)
+                    notices
+                    if let profile = store.profile, let targets = store.targets {
+                        let meals = store.meals(on: today)
+                        if meals.isEmpty && store.openPlans(on: today).isEmpty {
+                            emptyState(profile: profile, targets: targets)
+                        } else {
+                            OverviewCard(balance: DayBalance(meals: meals, targets: targets),
+                                         planned: store.plannedNutrients(on: today), profile: profile,
+                                         onAdjust: { showProfile = true })
                         }
+                        quickActions
+                        if !meals.isEmpty { timeline(meals) }
+                        suggestion(profile: profile, targets: targets, meals: meals)
                     }
-                    if !store.hasAPIKey && AnalysisMode.current == .automatic {
-                        Card {
-                            Label("Ohne API-Schlüssel schätzt Bissfest Fotos grob auf dem iPhone. Für genaue Analysen unter „Ich“ > Einstellungen einen Claude-API-Schlüssel eintragen.",
-                                  systemImage: "key.fill")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.softText)
-                        }
-                    }
-                    if let balance = store.balance(on: today) {
-                        EnergyCard(balance: balance)
-                        MacroCard(balance: balance)
-                        BalanceCard(balance: balance)
-                    }
-                    mealsSection
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 120)
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.bottom, Theme.Space.section)
             }
-            .background(Theme.paper.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { captureBar }
+            .vyoraScreen()
             .toolbar(.hidden, for: .navigationBar)
-            .confirmationDialog("Mahlzeit eintragen", isPresented: $showSourceDialog) {
-                if CameraPicker.isAvailable {
-                    Button("Foto aufnehmen") { onCapture(.camera) }
-                }
-                Button("Foto aus der Mediathek") { onCapture(.library) }
-                Button("Ohne Foto eintragen") { showManual = true }
-            }
-            .sheet(item: $editing) { meal in
-                MealEditorSheet(meal: meal)
-            }
-            .sheet(isPresented: $showManual) {
-                ManualAddView()
-            }
+            .sheet(item: $editing) { MealEditorSheet(meal: $0) }
+            .sheet(isPresented: $showManual) { ManualAddView() }
+            .sheet(isPresented: $showRepeat) { RepeatMealSheet() }
+            .sheet(isPresented: $showProfile) { ProfileSheet() }
+            .sheet(item: $recipe) { RecipeSheet(selection: $0) }
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.tomato)
-                .textCase(.uppercase)
-            Text(greeting)
-                .font(Theme.serif(32))
-                .foregroundStyle(Theme.ink)
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Format.locale)))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(greeting)
+                    .font(Theme.largeTitle)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer()
+            IconCircleButton(systemImage: "person.crop.circle", label: "Profil und Einstellungen") { showProfile = true }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 12)
+        .padding(.top, Theme.Space.l)
     }
 
     private var greeting: String {
-        let name = store.profile?.name ?? ""
         let hour = Calendar.current.component(.hour, from: today)
         let base = switch hour {
         case 4..<11: "Guten Morgen"
-        case 11..<17: "Mahlzeit"
+        case 11..<18: "Guten Tag"
         default: "Guten Abend"
         }
+        let name = store.profile?.name ?? ""
         return name.isEmpty ? base : "\(base), \(name)"
     }
 
-    private var mealsSection: some View {
-        let meals = store.meals(on: today)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Mahlzeiten")
-                .font(Theme.serif(22))
-                .padding(.top, 6)
-            if meals.isEmpty {
-                Card {
-                    HStack(spacing: 14) {
-                        Image(systemName: "camera.macro")
-                            .font(.title)
-                            .foregroundStyle(Theme.tomato)
-                        Text("Noch nichts eingetragen. Ein Foto genügt, Bissfest erkennt Bestandteile und Mengen.")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.softText)
-                    }
-                }
+    @ViewBuilder private var notices: some View {
+        if store.pendingCount > 0 {
+            Card {
+                Label(store.pendingCount == 1
+                      ? "1 Foto wurde ohne Internet grob geschätzt und wird genauer, sobald du online bist."
+                      : "\(store.pendingCount) Fotos wurden ohne Internet grob geschätzt und werden genauer, sobald du online bist.",
+                      systemImage: "icloud.slash")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            ForEach(meals) { meal in
-                Button { editing = meal } label: { MealRow(meal: meal) }
+        }
+        if !store.hasAPIKey && AnalysisMode.current == .automatic && !store.isDemo {
+            Card {
+                Label("Ohne API-Schlüssel schätzt VYORA Fotos nur grob auf dem iPhone. Einen Claude-API-Schlüssel trägst du unter Profil > Foto-Analyse ein.",
+                      systemImage: "key")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    private func emptyState(profile: Profile, targets: DailyTargets) -> some View {
+        Card(padding: Theme.Space.xxl) {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Image(systemName: "viewfinder")
+                    .font(.title2)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.surfaceSecondary, in: Circle())
+                    .accessibilityHidden(true)
+                Text("Dein Tag beginnt hier")
+                    .font(Theme.title)
+                Text(profile.calorieBudgetVisible
+                     ? "Fotografiere deine erste Mahlzeit oder suche ein Lebensmittel. Dein geschätztes Budget heute: \(Format.kcal(targets.kcal)) kcal."
+                     : "Fotografiere deine erste Mahlzeit oder suche ein Lebensmittel. Heute im Fokus: Protein und Ballaststoffe.")
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Mahlzeit scannen") { onOpenTab(.scan) }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.top, Theme.Space.xs)
+                Button("Lebensmittel suchen") { showManual = true }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var quickActions: some View {
+        HStack(spacing: Theme.Space.m) {
+            quickAction("Scannen", "viewfinder") { onOpenTab(.scan) }
+            quickAction("Suchen", "magnifyingglass") { showManual = true }
+            quickAction("Wiederholen", "arrow.counterclockwise") { showRepeat = true }
+        }
+    }
+
+    private func quickAction(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(Theme.accent)
+                Text(title).font(.subheadline.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            .padding(.horizontal, 14)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func timeline(_ meals: [Meal]) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text("Mahlzeiten").font(Theme.title).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
+                    Button { editing = meal } label: {
+                        MealRow(meal: meal, showKcal: store.profile?.calorieBudgetVisible ?? true)
+                    }
                     .buttonStyle(.plain)
                     .contextMenu {
                         Button("Bearbeiten", systemImage: "pencil") { editing = meal }
                         Button("Löschen", systemImage: "trash", role: .destructive) { store.delete(meal) }
                     }
+                    if index < meals.count - 1 { Divider().overlay(Theme.divider) }
+                }
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        }
+    }
+
+    @ViewBuilder
+    private func suggestion(profile: Profile, targets: DailyTargets, meals: [Meal]) -> some View {
+        let logged = Set(meals.map(\.type))
+        let planned = Set(store.plans(on: today).map(\.type))
+        let hour = Calendar.current.component(.hour, from: today)
+        let order: [MealType] = [.breakfast, .lunch, .dinner]
+        let next = order.first { !logged.contains($0) && !planned.contains($0) && slotIsAhead($0, hour: hour) }
+        if let next,
+           let s = MealSuggester.suggestions(for: next, consumed: DayBalance(meals: meals, targets: targets).totals,
+                                             targets: targets, profile: profile, limit: 1).first {
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionLabel("Vorschlag für dein \(next.label)", color: Theme.accent)
+                    Text(s.recipe.title).font(.title3.weight(.semibold))
+                    Text(RecipeText.meta(s.recipe, showKcal: profile.calorieBudgetVisible))
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    Text(s.reason).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Button("Rezept ansehen") { recipe = RecipeSelection(recipe: s.recipe, type: next, reason: s.reason) }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
             }
         }
     }
 
-    private var captureBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                showManual = true
-            } label: {
-                Image(systemName: "text.badge.plus")
-                    .font(.title3.weight(.semibold))
-                    .frame(width: 58, height: 58)
-                    .background(Theme.card, in: Circle())
-                    .shadow(color: .black.opacity(0.1), radius: 10, y: 4)
-            }
-            .accessibilityLabel("Ohne Foto eintragen")
-
-            Button {
-                showSourceDialog = true
-            } label: {
-                Label("Essen fotografieren", systemImage: "camera.fill")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 58)
-                    .background(Theme.heroGradient, in: Capsule())
-                    .shadow(color: Theme.tomato.opacity(0.35), radius: 14, y: 6)
-            }
+    private func slotIsAhead(_ type: MealType, hour: Int) -> Bool {
+        switch type {
+        case .breakfast: hour < 11
+        case .lunch: hour < 15
+        case .dinner: hour < 22
+        case .snack: true
         }
-        .padding(.horizontal, 18)
-        .padding(.bottom, 8)
     }
 }
 
-/// Großer Energie-Ring mit ehrlicher Spanne.
-struct EnergyCard: View {
+/// Tagesüberblick: verbleibend, gegessen, geplant, Makros.
+struct OverviewCard: View {
     var balance: DayBalance
+    var planned: Nutrients
+    var profile: Profile
+    var onAdjust: () -> Void
 
     var body: some View {
-        Card(padding: 22) {
-            HStack(spacing: 22) {
-                ZStack {
-                    ProgressRing(progress: balance.kcalProgress, lineWidth: 20)
-                    VStack(spacing: 0) {
-                        Text(balance.totals.kcal.kcalText)
-                            .font(Theme.number(34))
-                            .contentTransition(.numericText())
-                        Text("von \(balance.targets.kcal.kcalText)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(Theme.softText)
-                        Text("kcal")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Theme.softText)
-                    }
-                }
-                .frame(width: 150, height: 150)
-
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(balance.kcalRemaining >= 0 ? "Noch frei" : "Darüber")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.softText)
-                        Text("\(abs(balance.kcalRemaining).kcalText) kcal")
-                            .font(Theme.number(24))
-                            .foregroundStyle(balance.kcalRemaining >= 0 ? Theme.ink : Theme.plum)
-                    }
-                    if balance.totals.kcal > 0 {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ehrliche Spanne")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.softText)
-                            Text("\(balance.kcalRange.lowerBound.kcalText)–\(balance.kcalRange.upperBound.kcalText)")
-                                .font(Theme.number(17, .semibold))
+        let t = balance.targets
+        let eaten = balance.totals
+        Card(padding: Theme.Space.xl) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: Theme.Space.xl) {
+                    if profile.calorieBudgetVisible {
+                        let remaining = t.kcal - eaten.kcal
+                        ProgressRing(progress: eaten.kcal / t.kcal, planned: planned.kcal / t.kcal,
+                                     accessibilityText: "Energie: etwa \(Format.kcal(eaten.kcal)) von \(Format.kcal(t.kcal)) Kilokalorien gegessen, etwa \(Format.kcal(planned.kcal)) geplant.")
+                            .frame(width: 120, height: 120)
+                        VStack(alignment: .leading, spacing: 4) {
+                            SectionLabel(remaining >= 0 ? "Verbleibend" : "Über dem Budget")
+                            Text("≈ \(Format.kcal(abs(remaining)))")
+                                .font(Theme.value())
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
+                            Text(remaining >= 0 ? "kcal im Tagesbudget" : "kcal. Kein Problem, morgen geht es normal weiter.")
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        }
+                    } else {
+                        ProgressRing(progress: eaten.protein / max(t.proteinG, 1),
+                                     accessibilityText: "Protein: etwa \(Int(eaten.protein.rounded())) von \(Int(t.proteinG)) Gramm.")
+                            .frame(width: 120, height: 120)
+                        VStack(alignment: .leading, spacing: 4) {
+                            SectionLabel("Protein heute")
+                            Text("≈ \(Int(eaten.protein.rounded())) g").font(Theme.value()).lineLimit(1)
+                            Text("von etwa \(Int(t.proteinG)) g · ohne Kalorienbudget")
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         }
                     }
                 }
-                Spacer(minLength: 0)
+                if profile.calorieBudgetVisible {
+                    HStack {
+                        stat("Gegessen", "≈ \(Format.kcal(eaten.kcal))", Theme.accent)
+                        stat("Geplant", "≈ \(Format.kcal(planned.kcal))", Theme.planned)
+                        stat("Budget", Format.kcal(t.kcal), Theme.surfaceSecondary)
+                    }
+                }
+                Divider().overlay(Theme.divider)
+                VStack(spacing: Theme.Space.m) {
+                    if profile.calorieBudgetVisible {
+                        NutrientBar(title: "Protein", value: eaten.protein, target: t.proteinG)
+                    }
+                    NutrientBar(title: "Kohlenhydrate", value: eaten.carbs, target: t.carbsG)
+                    NutrientBar(title: "Fett", value: eaten.fat, target: t.fatG)
+                    NutrientBar(title: "Ballaststoffe", value: eaten.fiber, target: t.fiberG)
+                }
+                Text(balance.nextStep)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(action: onAdjust) {
+                    Label("Ziele sind Schätzungen aus deinen Angaben · Anpassen", systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    private func stat(_ title: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(title).font(.footnote).foregroundStyle(Theme.textSecondary)
+            }
+            Text(value).font(.headline.monospacedDigit())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-}
-
-struct MacroCard: View {
-    var balance: DayBalance
-
-    var body: some View {
-        Card {
-            Grid(horizontalSpacing: 18, verticalSpacing: 16) {
-                GridRow {
-                    MacroBar(title: "Eiweiß", value: balance.totals.protein, target: balance.targets.proteinG, color: Theme.protein)
-                    MacroBar(title: "Kohlenhydrate", value: balance.totals.carbs, target: balance.targets.carbsG, color: Theme.carbs)
-                }
-                GridRow {
-                    MacroBar(title: "Fett", value: balance.totals.fat, target: balance.targets.fatG, color: Theme.fat)
-                    MacroBar(title: "Ballaststoffe", value: balance.totals.fiber, target: balance.targets.fiberG, color: Theme.fiber)
-                }
-            }
-        }
-    }
-}
-
-/// Tagesbalance: Punkte für gute Versorgung und ein konkreter nächster Schritt.
-struct BalanceCard: View {
-    var balance: DayBalance
-
-    var body: some View {
-        Card {
-            HStack(alignment: .center, spacing: 16) {
-                ZStack {
-                    Circle().fill(Theme.basil.opacity(0.14))
-                    Text("\(balance.score)")
-                        .font(Theme.number(22))
-                        .foregroundStyle(Theme.basil)
-                }
-                .frame(width: 58, height: 58)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Tagesbalance")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.softText)
-                    Text(balance.nextStep)
-                        .font(.subheadline.weight(.medium))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
     }
 }
 
 struct MealRow: View {
     var meal: Meal
+    var showKcal = true
 
     var body: some View {
-        Card(padding: 12) {
-            HStack(spacing: 14) {
-                MealThumbnail(meal: meal)
-                    .frame(width: 64, height: 64)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Image(systemName: meal.type.symbol)
-                        Text("\(meal.type.label) · \(meal.date.formatted(date: .omitted, time: .shortened))")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.softText)
-                    Text(meal.title)
-                        .font(.headline)
-                        .lineLimit(2)
-                    HStack(spacing: 8) {
-                        Text("E \(Int(meal.nutrients.protein.rounded())) g").foregroundStyle(Theme.protein)
-                        Text("K \(Int(meal.nutrients.carbs.rounded())) g").foregroundStyle(Theme.carbs)
-                        Text("F \(Int(meal.nutrients.fat.rounded())) g").foregroundStyle(Theme.fat)
-                    }
-                    .font(.caption2.weight(.bold))
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 6) {
-                    Text(meal.nutrients.kcal.kcalText)
-                        .font(Theme.number(20))
-                    Text("kcal")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.softText)
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            MealThumbnail(meal: meal).frame(width: 52, height: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(meal.type.label) · \(meal.date.formatted(date: .omitted, time: .shortened))")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(meal.title).font(.headline).lineLimit(2)
+                Text(meta).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                HStack(spacing: 6) {
+                    SourceBadge(source: meal.source)
                     if meal.isPending {
-                        Image(systemName: "icloud.slash")
-                            .font(.caption)
-                            .foregroundStyle(Theme.saffron)
-                            .accessibilityLabel("Wird mit Internet genauer geschätzt")
-                    } else {
-                        Circle().fill(Theme.color(for: meal.confidence)).frame(width: 8, height: 8)
-                            .accessibilityLabel(meal.confidence.label)
+                        Label("wartet auf Internet", systemImage: "icloud.slash")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Theme.warning)
                     }
                 }
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.top, 4)
+                .accessibilityHidden(true)
         }
+        .padding(.vertical, Theme.Space.m)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Bearbeiten")
+    }
+
+    private var meta: String {
+        let n = meal.nutrients
+        let protein = "≈ \(Int(n.protein.rounded())) g Protein"
+        return showKcal ? "≈ \(Format.kcal(n.kcal)) kcal · \(protein)" : protein
     }
 }
 
@@ -298,13 +329,72 @@ struct MealThumbnail: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 ZStack {
-                    Theme.track
+                    Theme.surfaceSecondary
                     Image(systemName: meal.type.symbol)
-                        .font(.title2)
-                        .foregroundStyle(Theme.tomato)
+                        .font(.title3)
+                        .foregroundStyle(Theme.accent)
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Frühere Mahlzeiten mit einem Tipp erneut eintragen.
+struct RepeatMealSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    private var recent: [Meal] {
+        var seen = Set<String>()
+        return store.meals.sorted { $0.date > $1.date }.filter { meal in
+            guard !Calendar.current.isDateInToday(meal.date), !seen.contains(meal.title) else { return false }
+            seen.insert(meal.title)
+            return true
+        }.prefix(12).map { $0 }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if recent.isEmpty {
+                    Text("Hier erscheinen Mahlzeiten der letzten Tage, die du mit einem Tipp erneut eintragen kannst.")
+                        .foregroundStyle(Theme.textSecondary)
+                        .listRowBackground(Theme.surface)
+                }
+                ForEach(recent) { meal in
+                    Button {
+                        var copy = meal
+                        copy.id = UUID()
+                        copy.date = Date()
+                        copy.type = MealType.suggested(hour: Calendar.current.component(.hour, from: Date()))
+                        copy.photoFile = nil
+                        copy.pendingAnalysis = nil
+                        store.upsert(copy)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(meal.title).font(.body.weight(.medium))
+                                Text("≈ \(Format.kcal(meal.nutrients.kcal)) kcal · ≈ \(Int(meal.nutrients.protein.rounded())) g Protein")
+                                    .font(.footnote).foregroundStyle(Theme.textSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent).font(.title3)
+                        }
+                    }
+                    .listRowBackground(Theme.surface)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .vyoraScreen()
+            .navigationTitle("Wiederholen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+            }
+        }
+        .presentationBackground(Theme.background)
     }
 }
