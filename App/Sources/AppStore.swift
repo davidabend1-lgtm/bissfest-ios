@@ -14,6 +14,8 @@ final class AppStore {
     private(set) var dismissedInsights: Set<String> = []
     private(set) var insightCategories: Set<InsightCategory> = Set(InsightCategory.allCases.filter(\.enabledByDefault))
     var hasAPIKey: Bool = Keychain.apiKey != nil
+    /// Gespeicherte Daten waren nicht lesbar (Kopie liegt im App-Ordner).
+    var loadProblem = false
 
     let isDemo: Bool
 
@@ -139,6 +141,8 @@ final class AppStore {
         plans = []
         dismissedInsights = []
         insightCategories = Set(InsightCategory.allCases.filter(\.enabledByDefault))
+        // Auch Fotos ohne Mahlzeit (z. B. nach Abbrüchen) entfernen.
+        try? FileManager.default.removeItem(at: PhotoStore.directory)
         setProfile(nil)
     }
 
@@ -206,11 +210,20 @@ final class AppStore {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: Self.fileURL),
-              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
+        guard let data = try? Data(contentsOf: Self.fileURL) else { return }
+        guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else {
+            // Nicht lesbar (z. B. beschädigt): Kopie sichern, bevor das nächste Speichern sie überschreibt.
+            let backup = Self.fileURL.deletingLastPathComponent()
+                .appendingPathComponent("vyora-unlesbar-\(Int(Date().timeIntervalSince1970)).json")
+            try? data.write(to: backup, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            loadProblem = true
+            return
+        }
         profile = snapshot.profile
         meals = snapshot.meals
-        plans = snapshot.plans ?? []
+        // Alte Pläne (älter als 60 Tage) aufräumen.
+        let cutoff = Calendar.current.date(byAdding: .day, value: -60, to: Calendar.current.startOfDay(for: Date())) ?? .distantPast
+        plans = (snapshot.plans ?? []).filter { $0.day >= cutoff }
         dismissedInsights = snapshot.dismissedInsights ?? []
         if let categories = snapshot.insightCategories { insightCategories = categories }
     }
@@ -220,8 +233,9 @@ final class AppStore {
         let snapshot = Snapshot(profile: profile, meals: meals, plans: plans,
                                 dismissedInsights: dismissedInsights, insightCategories: insightCategories)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        // Verschlüsselt, solange das iPhone gesperrt ist.
-        try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
+        // Verschlüsselt bis zum ersten Entsperren nach dem Start. So kann VYORA auch speichern,
+        // wenn das iPhone während einer Nachschätzung gesperrt wird.
+        try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }
 
@@ -242,7 +256,7 @@ enum PhotoStore {
         let file = UUID().uuidString + ".jpg"
         guard let data = image.resized(maxSide: 1024).jpegData(compressionQuality: 0.75) else { return nil }
         do {
-            try data.write(to: url(for: file), options: [.atomic, .completeFileProtection])
+            try data.write(to: url(for: file), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return file
         } catch {
             return nil

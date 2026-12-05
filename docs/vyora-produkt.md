@@ -33,6 +33,7 @@ Quellen: [Healio, 4.8.2026](https://www.healio.com/news/primary-care/20260804/ai
 | Scan | Kamera-Erlaubnis erst beim ersten Scan, mit Erklärung davor. Abgelehnt: klarer Ausweg (Einstellungen, Mediathek, Suche). |
 | Analyse | Ergebnis mit „≈“, kcal auf 10 gerundet, Sicherheit je Bestandteil, Herkunft sichtbar. Höchstens eine Rückfrage. |
 | Prüfen | Menge ändern (±10 g, Regler), Bestandteil entfernen oder ergänzen, Mahlzeit wählen. Speichern nur per Bestätigung, Verwerfen jederzeit. |
+| Verwerfen | Verwerfen fragt einmal nach, damit keine geprüfte Schätzung versehentlich verloren geht. |
 | Fehler | Kein Netz: Offline-Schätzung mit Hinweis, später automatisch genauer. Kein Essen erkannt: freundlicher Hinweis und manuelle Suche. |
 | Heute | Tagesring gegessen / geplant, Eiweiß und Ballaststoffe, ein nächster Schritt, Zeitleiste. Leerer Tag ohne Wertung. |
 | Nährwerte | Tag, Woche, Monat; fehlende Tage leer statt „0“; Textzusammenfassung für VoiceOver. |

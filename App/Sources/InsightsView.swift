@@ -5,6 +5,7 @@ import VyoraCore
 struct InsightsView: View {
     @Environment(AppStore.self) private var store
     @State private var whyOpen: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -103,7 +104,7 @@ struct InsightsView: View {
                 }
                 HStack {
                     Button(whyOpen == insight.id ? "Erklärung ausblenden" : "Warum sehe ich das?") {
-                        withAnimation(.snappy) { whyOpen = whyOpen == insight.id ? nil : insight.id }
+                        withAnimation(reduceMotion ? nil : .snappy) { whyOpen = whyOpen == insight.id ? nil : insight.id }
                     }
                     Spacer()
                     Button("Ausblenden") { store.dismissInsight(insight.id) }

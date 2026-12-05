@@ -17,9 +17,9 @@ Grundsätze (aus dem VYORA-Handoff):
 | Tab | Inhalt |
 | --- | --- |
 | Heute | Tagesring (gegessen und geplant), Eiweiß, Ballaststoffe, nächster sinnvoller Schritt, Zeitleiste, Schnellaktionen, Vorschlag |
-| Nährwerte | Tag, Woche, Monat; Quellen der Werte; fehlende Tage bleiben leer statt als „0“ |
+| Nährwerte | Tag (filterbar nach Mahlzeit), Woche, Monat; Quellen der Werte; fehlende Tage bleiben leer statt als „0“ |
 | Scan (Mitte) | Sucher mit Hinweisen, Foto oder Mediathek, manuelle Suche; danach Prüfen-Ansicht mit Mengen, Rückfrage und Speichern |
-| Planer | Heute und Woche, Rezepte passend zu Ernährungsform und Ausschlüssen, Vorschläge mit Begründung |
+| Planer | Heute und Woche, Rezepte passend zu Ernährungsform und Ausschlüssen, Vorschläge mit Begründung, Einkaufsliste zum Teilen |
 | Einblicke | Muster über die letzten Tage, jeweils mit „Warum sehe ich das?“, ausblendbar; Essenszeiten nur auf Wunsch |
 
 Profil (oben rechts auf Heute): Schwerpunkt, Ziel, Körperdaten (überspringbar), Ernährungsform, Ausschlüsse, Foto-Analyse, Export, Löschen.

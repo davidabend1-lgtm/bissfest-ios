@@ -130,3 +130,30 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(h.average(\.protein)!, 20, accuracy: 0.001)
     }
 }
+
+final class ShoppingListTests: XCTestCase {
+    func testAggregatesAndRoundsUp() {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let plans = [
+            PlannedMeal(day: day, type: .breakfast, recipeID: "skyr-bowl", servings: 1),
+            PlannedMeal(day: day, type: .snack, recipeID: "skyr-bowl", servings: 0.5),
+            PlannedMeal(day: day, type: .lunch, recipeID: "gibt-es-nicht"),
+        ]
+        let items = ShoppingList.items(for: plans)
+        let skyr = items.first { $0.food == "Skyr natur" }
+        XCTAssertEqual(skyr?.grams, 300)
+        XCTAssertEqual(skyr?.uses, 2)
+        XCTAssertEqual(items.map(\.food), items.map(\.food).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+        XCTAssertTrue(ShoppingList.text(items).contains("• Skyr natur: 300 g"))
+    }
+
+    func testRangeFilter() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let today = cal.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+        let plans = (-1...8).map { offset in
+            PlannedMeal(day: cal.date(byAdding: .day, value: offset, to: today)!, type: .lunch, recipeID: "lachs-bowl")
+        }
+        XCTAssertEqual(ShoppingList.plans(plans, from: today, days: 7, calendar: cal).count, 7)
+    }
+}
