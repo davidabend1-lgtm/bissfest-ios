@@ -6,6 +6,25 @@ VYORA ist ein ruhiger Ernährungsbegleiter für Erwachsene, die bewusster essen 
 
 **Abgrenzung:** gegenüber Zähl-Apps (MyFitnessPal, Yazio) kein Druck, keine Streaks, Kalorien optional; gegenüber reinen KI-Scannern (Cal AI) transparente Herkunft jeder Zahl und Bestätigung vor dem Speichern.
 
+## Marktvergleich (Stand Dezember 2026)
+
+| Muster im Markt | Beispiele | VYORA |
+| --- | --- | --- |
+| Foto-Scan als Hauptweg | Cal AI, Lose It!, MyFitnessPal | Scan in der Mitte der Tab-Leiste, aber Suche und „Wiederholen“ gleichwertig daneben, nicht erst nach einem Fehlschlag. |
+| Erkannte Bestandteile mit Gramm, Entfernen, Ergänzen, dann Bestätigen | BitePal, Cal AI („Fix Issue“) | Gleich, plus Spanne, Sicherheit und Herkunft je Bestandteil. |
+| Budget als Rechnung („Ziel − Essen = übrig“) | MyFitnessPal | Ring mit gegessen und geplant, „Nach Plan noch ≈ … kcal“; Kalorien abschaltbar. |
+| Streaks und Gewichtsprognosen | FatSecret, WeightBuddy, MyFitnessPal | Bewusst nicht: erfasste Tage ohne Serie, keine Prognose. |
+| Getrennte Einwilligungen | FatSecret | Kamera erst beim Scan, Apple Health später einzeln. |
+
+**Genauigkeit:** Eine NIH-geförderte Studie (NUTRITION 2026, 102 Laborgerichte) fand, dass Foto-Funktionen von Cal AI, Lose It!, MyFitnessPal und Appediet die Energie im Mittel um etwa ein Drittel unterschätzen, Fett um rund 30 g je Mahlzeit. Folgen für VYORA:
+
+- Der Analyse-Prompt führt Zubereitungsfett als eigenen Bestandteil und lässt die Spanne nach oben offen.
+- Die Prüfen-Ansicht bietet „+ 1 TL Öl / + 1 EL Öl / + Butter“ mit einem Tipp an, wenn kein Fett erkannt wurde.
+- Die Rückfrage zielt zuerst auf verstecktes Fett.
+- Werte bleiben als „≈“ gekennzeichnet; VYORA verspricht keine Genauigkeit.
+
+Quellen: [Healio, 4.8.2026](https://www.healio.com/news/primary-care/20260804/ai-photobased-calorietracking-tools-underestimate-them-by-33), [Screensdesign: Calorie tracker app design](https://screensdesign.com/articles/calorie-tracker-app-design/).
+
 ## MVP: Abnahmekriterien
 
 | Bereich | Kriterium |

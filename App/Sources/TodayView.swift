@@ -221,8 +221,13 @@ struct OverviewCard: View {
                                 .font(Theme.value())
                                 .minimumScaleFactor(0.7)
                                 .lineLimit(1)
-                            Text(remaining >= 0 ? "kcal im Tagesbudget" : "kcal. Kein Problem, morgen geht es normal weiter.")
+                            Text(remaining >= 0 ? "kcal im Tagesbudget" : "kcal über dem Tagesbudget")
                                 .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                            if planned.kcal > 0 && remaining >= 0 {
+                                Text("Nach Plan noch ≈ \(Format.kcal(max(0, remaining - planned.kcal))) kcal")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
                         }
                     } else {
                         ProgressRing(progress: eaten.protein / max(t.proteinG, 1),

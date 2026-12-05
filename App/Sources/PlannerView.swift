@@ -150,11 +150,13 @@ struct PlannerView: View {
     }
 
     private func preferenceNote(_ profile: Profile) -> String {
-        var parts = [profile.diet.label]
+        var parts: [String] = []
+        if profile.diet != .none { parts.append(profile.diet.label) }
         if !profile.exclusions.isEmpty {
             parts.append("ohne " + profile.exclusions.map(\.label).sorted().joined(separator: ", "))
         }
-        if profile.calorieBudgetVisible { parts.append("verbleibendes Budget") }
+        parts.append(profile.calorieBudgetVisible ? "offenes Protein, Ballaststoffe und Budget"
+                                                  : "offenes Protein und Ballaststoffe")
         return "Berücksichtigt: " + parts.joined(separator: ", ") + "."
     }
 

@@ -5,10 +5,12 @@ import VyoraCore
 /// Scan: Foto aufnehmen, aus der Mediathek wählen oder ohne Foto suchen.
 /// Kamera-Zugriff wird erst hier und mit Erklärung angefragt.
 struct ScanView: View {
+    @Environment(AppStore.self) private var store
     var onCapture: (CaptureSource) -> Void
 
     @State private var cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var showManual = false
+    @State private var showRepeat = false
     @State private var showPermissionInfo = false
 
     var body: some View {
@@ -48,6 +50,14 @@ struct ScanView: View {
                             Label("Ohne Foto: Lebensmittel suchen", systemImage: "magnifyingglass")
                         }
                         .buttonStyle(SecondaryButtonStyle())
+                        if !store.meals.isEmpty {
+                            Button {
+                                showRepeat = true
+                            } label: {
+                                Label("Frühere Mahlzeit wiederholen", systemImage: "arrow.counterclockwise")
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                        }
                     }
 
                     Text("Werte aus Fotos sind Schätzungen. Du prüfst jede Mahlzeit, bevor sie gespeichert wird.")
@@ -60,6 +70,7 @@ struct ScanView: View {
             .vyoraScreen()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showManual) { ManualAddView() }
+            .sheet(isPresented: $showRepeat) { RepeatMealSheet() }
             .sheet(isPresented: $showPermissionInfo) { permissionSheet }
             .onAppear { cameraStatus = AVCaptureDevice.authorizationStatus(for: .video) }
         }

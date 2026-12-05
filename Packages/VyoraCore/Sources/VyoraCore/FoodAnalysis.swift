@@ -139,7 +139,9 @@ public enum ClaudeFoodRequest {
     Nutze Teller, Besteck, Hände oder Verpackungen als Größenvergleich.
     - Nährwerte je 100 g für den zubereiteten Zustand, angelehnt an den Bundeslebensmittelschlüssel \
     bzw. übliche Nährwerttabellen.
-    - Verstecktes Fett (Öl, Butter, Sahne, Dressing) ist die häufigste Fehlerquelle. Wenn es eine Frage gibt, \
+    - Verstecktes Fett (Öl, Butter, Sahne, Dressing) ist die häufigste Fehlerquelle: Foto-Schätzungen \
+    liegen bei Energie und vor allem Fett erfahrungsgemäß zu niedrig. Ist etwas gebraten, glänzt es \
+    oder hat es Dressing, führe das Fett als eigenen Bestandteil auf und lass die Spanne nach oben offen. Wenn es eine Frage gibt, \
     die die Schätzung am stärksten verbessert (z. B. "Mit Öl gebraten?", "Normale oder Light-Mayo?"), \
     stelle genau eine in question_text mit 2–3 Antworten in question_options. Jede Antwort gibt an, \
     wie sich die Nährwerte der ganzen Mahlzeit gegenüber deiner Schätzung ändern (0, wenn deine Schätzung \

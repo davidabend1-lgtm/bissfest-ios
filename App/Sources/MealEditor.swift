@@ -66,6 +66,10 @@ struct MealEditorContent: View {
                 CatalogPicker { meal.items.append($0) }
             }
 
+            if meal.source.isEstimate && !meal.items.contains(where: { HiddenFat.isFat($0.name) }) {
+                hiddenFat
+            }
+
             summary
 
             VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -88,6 +92,23 @@ struct MealEditorContent: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(minHeight: 44)
                             .disabled(hint.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Fotos unterschätzen Fett am stärksten (Öl, Butter, Dressing). Ein Tipp ergänzt es.
+    private var hiddenFat: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionLabel("Zubereitungsfett ergänzen?")
+            Text("Öl und Butter sind auf Fotos kaum zu sehen und werden am häufigsten unterschätzt.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+            FlowLayout(spacing: 8) {
+                ForEach(HiddenFat.options, id: \.label) { option in
+                    Chip(title: option.label, selected: false) {
+                        if let item = option.item() { meal.items.append(item) }
                     }
                 }
             }
@@ -310,5 +331,29 @@ struct MealEditorSheet: View {
             }
         }
         .presentationBackground(Theme.background)
+    }
+}
+
+/// Schnell ergänzbare Fette aus der eingebauten Liste.
+enum HiddenFat {
+    struct Option {
+        var label: String
+        var food: String
+        var grams: Double
+
+        func item() -> FoodItem? {
+            FoodCatalog.all.first { $0.name == food }?.item(grams: grams)
+        }
+    }
+
+    static let options = [
+        Option(label: "+ 1 TL Öl", food: "Olivenöl", grams: 5),
+        Option(label: "+ 1 EL Öl", food: "Olivenöl", grams: 10),
+        Option(label: "+ Butter", food: "Butter", grams: 10),
+    ]
+
+    static func isFat(_ name: String) -> Bool {
+        let n = name.lowercased()
+        return ["öl", "butter", "dressing", "mayo", "sahne"].contains { n.contains($0) }
     }
 }

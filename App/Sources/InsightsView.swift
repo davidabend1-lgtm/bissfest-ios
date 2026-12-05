@@ -58,13 +58,18 @@ struct InsightsView: View {
         }
         return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionLabel("Letzte 7 Tage · Woche davor")
+                SectionLabel(lastWeek.loggedDays.isEmpty ? "Letzte 7 Tage" : "Letzte 7 Tage · Woche davor")
                 if profile.calorieBudgetVisible {
                     row("Ø Energie", avg(thisWeek, \.kcal, unit: "kcal"), avg(lastWeek, \.kcal, unit: "kcal"))
                 }
                 row("Ø Protein", avg(thisWeek, \.protein, unit: "g"), avg(lastWeek, \.protein, unit: "g"))
                 row("Ø Ballaststoffe", avg(thisWeek, \.fiber, unit: "g"), avg(lastWeek, \.fiber, unit: "g"))
-                row("Erfasste Tage", "\(thisWeek.loggedDays.count) von 7", "\(lastWeek.loggedDays.count) von 7")
+                row("Erfasste Tage", "\(thisWeek.loggedDays.count) von 7",
+                    lastWeek.loggedDays.isEmpty ? "–" : "\(lastWeek.loggedDays.count) von 7")
+                if lastWeek.loggedDays.isEmpty {
+                    Text("Für die Woche davor gibt es noch keine Einträge, daher noch kein Vergleich.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
             }
         }
     }
@@ -74,7 +79,9 @@ struct InsightsView: View {
             Text(title).font(.subheadline)
             Spacer()
             Text(now).font(.subheadline.weight(.semibold).monospacedDigit())
-            Text("· \(before)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+            if before != "–" {
+                Text("· \(before)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title): \(now), Woche davor \(before)")
