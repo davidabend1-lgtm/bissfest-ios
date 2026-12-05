@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var key = ""
     @State private var confirmDelete = false
+    @State private var mode = AnalysisMode.current
 
     var body: some View {
         NavigationStack {
@@ -34,6 +35,19 @@ struct SettingsView: View {
                     Text("Foto-Analyse (Claude-API)")
                 } footer: {
                     Text("Bissfest schickt jedes Foto verkleinert direkt an die Claude-API von Anthropic und bekommt nur die Nährwert-Schätzung zurück. Der Schlüssel liegt im Schlüsselbund dieses iPhones. Kosten laufen über dein Anthropic-Konto, je Foto meist unter einem Cent bis wenige Cent.")
+                }
+
+                Section {
+                    Picker("Analyse", selection: $mode) {
+                        ForEach(AnalysisMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    .onChange(of: mode) { _, new in AnalysisMode.current = new }
+                } header: {
+                    Text("Foto-Analyse ohne Internet")
+                } footer: {
+                    Text("Ohne Internet erkennt Apples Bilderkennung auf dem iPhone, was auf dem Teller ist, und Bissfest nimmt übliche Portionen aus der eingebauten Liste. Das ist gröber als die Analyse mit Internet. Im Modus „Genau mit Internet“ werden solche Fotos später automatisch genauer geschätzt. „Nur auf dem iPhone“ schickt nie ein Foto ins Internet.")
                 }
 
                 Section("Datenschutz") {

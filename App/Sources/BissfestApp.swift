@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct BissfestApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var store = AppStore(demo: DemoData.isActive)
 
     var body: some Scene {
@@ -10,6 +11,17 @@ struct BissfestApp: App {
             RootView()
                 .environment(store)
                 .tint(Theme.tomato)
+                .task {
+                    // Offline geschätzte Fotos nachholen, sobald wieder Internet da ist.
+                    Connectivity.shared.onBecameOnline = { [store] in
+                        Task { await store.processPending() }
+                    }
+                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await store.processPending() }
+            }
         }
     }
 }

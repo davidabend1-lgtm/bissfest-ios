@@ -155,9 +155,13 @@ public struct Meal: Codable, Equatable, Identifiable, Sendable {
     public var photoFile: String?
     /// Kurzer Hinweis aus der Analyse, z. B. "Sauce enthält vermutlich Sahne".
     public var note: String?
+    /// Offline nur grob geschätzt: wird genauer analysiert, sobald Internet da ist.
+    public var pendingAnalysis: Bool?
+
+    public var isPending: Bool { pendingAnalysis ?? false }
 
     public init(id: UUID = UUID(), date: Date, title: String, type: MealType, items: [FoodItem],
-                photoFile: String? = nil, note: String? = nil) {
+                photoFile: String? = nil, note: String? = nil, pendingAnalysis: Bool? = nil) {
         self.id = id
         self.date = date
         self.title = title
@@ -165,6 +169,7 @@ public struct Meal: Codable, Equatable, Identifiable, Sendable {
         self.items = items
         self.photoFile = photoFile
         self.note = note
+        self.pendingAnalysis = pendingAnalysis
     }
 
     public var nutrients: Nutrients {

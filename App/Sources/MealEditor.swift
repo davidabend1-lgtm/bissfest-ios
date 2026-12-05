@@ -228,9 +228,22 @@ struct MealEditorSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                MealEditorContent(meal: $meal, photo: PhotoStore.image(for: meal.photoFile), analysis: nil, hint: $hint)
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 30)
+                VStack(spacing: 12) {
+                    if meal.isPending {
+                        Card {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Label("Wird genauer geschätzt, sobald Internet da ist.", systemImage: "icloud.slash")
+                                    .font(.subheadline.weight(.semibold))
+                                Button("Schätzung so lassen") { meal.pendingAnalysis = nil }
+                                    .font(.subheadline)
+                            }
+                        }
+                        .padding(.top, 8)
+                    }
+                    MealEditorContent(meal: $meal, photo: PhotoStore.image(for: meal.photoFile), analysis: nil, hint: $hint)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 30)
             }
             .background(Theme.paper.ignoresSafeArea())
             .navigationTitle(meal.date.formatted(date: .abbreviated, time: .shortened))

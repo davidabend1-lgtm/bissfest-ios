@@ -16,9 +16,19 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     header
-                    if !store.hasAPIKey {
+                    if store.pendingCount > 0 {
                         Card {
-                            Label("Für die Foto-Analyse unter „Ich“ > Einstellungen einen Claude-API-Schlüssel eintragen. Ohne Foto eintragen geht immer.",
+                            Label(store.pendingCount == 1
+                                  ? "1 Foto ist offline grob geschätzt und wird genauer, sobald Internet da ist."
+                                  : "\(store.pendingCount) Fotos sind offline grob geschätzt und werden genauer, sobald Internet da ist.",
+                                  systemImage: "icloud.slash")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.softText)
+                        }
+                    }
+                    if !store.hasAPIKey && AnalysisMode.current == .automatic {
+                        Card {
+                            Label("Ohne API-Schlüssel schätzt Bissfest Fotos grob auf dem iPhone. Für genaue Analysen unter „Ich“ > Einstellungen einen Claude-API-Schlüssel eintragen.",
                                   systemImage: "key.fill")
                                 .font(.footnote)
                                 .foregroundStyle(Theme.softText)
@@ -264,8 +274,15 @@ struct MealRow: View {
                     Text("kcal")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Theme.softText)
-                    Circle().fill(Theme.color(for: meal.confidence)).frame(width: 8, height: 8)
-                        .accessibilityLabel(meal.confidence.label)
+                    if meal.isPending {
+                        Image(systemName: "icloud.slash")
+                            .font(.caption)
+                            .foregroundStyle(Theme.saffron)
+                            .accessibilityLabel("Wird mit Internet genauer geschätzt")
+                    } else {
+                        Circle().fill(Theme.color(for: meal.confidence)).frame(width: 8, height: 8)
+                            .accessibilityLabel(meal.confidence.label)
+                    }
                 }
             }
         }

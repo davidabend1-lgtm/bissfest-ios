@@ -64,6 +64,49 @@ final class AppStore {
         setProfile(nil)
     }
 
+    var pendingCount: Int { meals.filter(\.isPending).count }
+    private var isProcessingPending = false
+
+    /// Offline grob geschätzte Mahlzeiten jetzt genau analysieren (wenn Internet und Schlüssel da sind).
+    func processPending() async {
+        guard !isDemo, !isProcessingPending, hasAPIKey, AnalysisMode.current == .automatic else { return }
+        isProcessingPending = true
+        defer { isProcessingPending = false }
+        for meal in meals where meal.isPending {
+            guard let image = PhotoStore.image(for: meal.photoFile) else {
+                var done = meal
+                done.pendingAnalysis = nil
+                upsert(done)
+                continue
+            }
+            do {
+                let analysis = try await FoodAnalyzer.analyze(image, hint: nil)
+                guard analysis.isFood, !analysis.items.isEmpty else {
+                    var done = meal
+                    done.pendingAnalysis = nil
+                    upsert(done)
+                    continue
+                }
+                var updated = analysis.makeMeal(date: meal.date, type: meal.type, photoFile: meal.photoFile)
+                updated.id = meal.id
+                updated.note = "Nachträglich mit Internet genauer geschätzt." + (analysis.note.isEmpty ? "" : " " + analysis.note)
+                // Nur übernehmen, wenn niemand die Mahlzeit inzwischen gelöscht oder bestätigt hat.
+                if let current = meals.first(where: { $0.id == meal.id }), current.isPending {
+                    upsert(updated)
+                }
+            } catch {
+                // Noch offline: beim nächsten Mal wieder versuchen.
+                if FoodAnalyzer.shouldFallBackOffline(error) { return }
+                // Überlastung: später erneut. Andere Fehler (z. B. Ablehnung): grobe Schätzung behalten.
+                if let parseError = error as? ClaudeFoodRequest.ParseError, case let .api(status, _) = parseError,
+                   status == 429 || status >= 500 { return }
+                var done = meal
+                done.pendingAnalysis = nil
+                upsert(done)
+            }
+        }
+    }
+
     func refreshKeyState() {
         hasAPIKey = Keychain.apiKey != nil
     }

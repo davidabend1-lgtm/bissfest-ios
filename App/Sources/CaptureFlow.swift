@@ -125,6 +125,10 @@ struct CaptureFlow: View {
     private func analyze(_ image: UIImage) async {
         isAnalyzing = true
         defer { isAnalyzing = false }
+        if AnalysisMode.current == .onDeviceOnly {
+            await applyOffline(image, pending: false)
+            return
+        }
         do {
             let result = try await FoodAnalyzer.analyze(image, hint: hint)
             guard result.isFood else {
@@ -134,6 +138,14 @@ struct CaptureFlow: View {
             }
             apply(result, photoFile: draft?.photoFile)
         } catch {
+            if FoodAnalyzer.shouldFallBackOffline(error) {
+                if draft == nil {
+                    await applyOffline(image, pending: store.hasAPIKey)
+                } else {
+                    draft?.note = "Gerade kein Internet. Die bisherige Schätzung bleibt."
+                }
+                return
+            }
             if draft == nil {
                 errorText = error.localizedDescription
             } else {
@@ -141,6 +153,27 @@ struct CaptureFlow: View {
                 draft?.note = error.localizedDescription
             }
         }
+    }
+
+    /// Grobe Schätzung auf dem iPhone (Vision + eingebaute Liste).
+    @MainActor
+    private func applyOffline(_ image: UIImage, pending: Bool) async {
+        let result = await OfflineAnalyzer.estimate(image)
+        analysis = nil
+        var note: String
+        if pending {
+            note = "Ohne Internet grob geschätzt. Sobald du online bist, schätzt Bissfest das Foto automatisch genauer."
+        } else if AnalysisMode.current == .onDeviceOnly {
+            note = "Auf dem iPhone grob geschätzt. Bitte Mengen mit dem Regler prüfen."
+        } else {
+            note = "Auf dem iPhone grob geschätzt. Mit einem API-Schlüssel (Einstellungen) wird die Analyse genauer."
+        }
+        if result.items.isEmpty {
+            note += " Nichts Bestimmtes erkannt: bitte unten Lebensmittel hinzufügen."
+        }
+        draft = Meal(id: draft?.id ?? UUID(), date: draft?.date ?? Date(), title: result.title,
+                     type: draft?.type ?? MealType.suggested(hour: hour), items: result.items,
+                     photoFile: draft?.photoFile, note: note, pendingAnalysis: pending ? true : nil)
     }
 
     private func apply(_ result: FoodAnalysis, photoFile: String?) {

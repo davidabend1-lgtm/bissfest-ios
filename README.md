@@ -37,7 +37,14 @@ Quellen: Mifflin et al. 1990; DGE-Referenzwerte; ISSN-Positionspapier „Protein
 
 Das Foto wird auf 1024 px verkleinert und direkt an die Claude-API (Modell `claude-opus-5-5`, strukturierte JSON-Ausgabe) geschickt. Zurück kommen Bestandteile mit Gramm-Spanne, Nährwerten je 100 g, Sicherheit und höchstens einer Rückfrage. Die App rechnet alles Weitere selbst, daher ändern sich Kalorien sofort, wenn man den Mengen-Regler bewegt.
 
-Den API-Schlüssel trägt man in der App ein (Ich > Einstellungen); er liegt im Schlüsselbund. Ohne Schlüssel funktioniert alles außer der Foto-Analyse: Mahlzeiten lassen sich aus einer eingebauten Liste von rund 45 Lebensmitteln eintragen.
+Den API-Schlüssel trägt man in der App ein (Ich > Einstellungen); er liegt im Schlüsselbund.
+
+### Ohne Internet
+
+- Ohne Internet (oder ohne Schlüssel) erkennt Apples Bilderkennung auf dem iPhone (`VNClassifyImageRequest`, Vision), was auf dem Foto ist. `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 45 Lebensmittel) mit üblicher Portion zu, mit weiter Spanne (±40 %) und Sicherheit höchstens „ungefähr“.
+- Solche Mahlzeiten sind als „wartet auf Internet“ markiert. Sobald das iPhone wieder online ist (oder die App geöffnet wird), schätzt Bissfest sie automatisch mit Claude genauer. „Schätzung so lassen“ beendet das.
+- Einstellung „Nur auf dem iPhone“: nie ein Foto ins Internet, immer die grobe Schätzung.
+- Später (iOS 27, Geräte mit Apple Intelligence): Apples Sprachmodell auf dem Gerät versteht seit WWDC 2026 auch Bilder (Foundation Models, `Attachment`). Damit ginge eine deutlich bessere Offline-Analyse. Die GitHub-Bau-Rechner haben aktuell nur Xcode 26.6, daher noch nicht eingebaut.
 
 Für einen App-Store-Start gehört der Schlüssel nicht in die App, sondern auf einen kleinen eigenen Server, der die Anfragen weiterreicht (siehe Konzept).
 

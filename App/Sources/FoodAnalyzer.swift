@@ -19,6 +19,18 @@ enum FoodAnalyzer {
         }
     }
 
+    static let offlineCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost,
+        .cannotConnectToHost, .dataNotAllowed, .internationalRoamingOff, .dnsLookupFailed,
+    ]
+
+    /// Fehler, bei denen die grobe Schätzung auf dem iPhone einspringt.
+    static func shouldFallBackOffline(_ error: Error) -> Bool {
+        if let failure = error as? Failure { return failure == .offline || failure == .noKey }
+        if let urlError = error as? URLError { return offlineCodes.contains(urlError.code) }
+        return false
+    }
+
     static func analyze(_ image: UIImage, hint: String?) async throws -> FoodAnalysis {
         if DemoData.isActive {
             try await Task.sleep(for: .seconds(1.5))
@@ -40,7 +52,7 @@ enum FoodAnalyzer {
         let response: URLResponse
         do {
             (data, response) = try await URLSession.shared.data(for: request)
-        } catch let error as URLError where error.code == .notConnectedToInternet {
+        } catch let error as URLError where Self.offlineCodes.contains(error.code) {
             throw Failure.offline
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
