@@ -45,6 +45,8 @@ public enum OfflineEstimator {
         ("bread", "Vollkornbrot"), ("toast", "Vollkornbrot"), ("bagel", "Brötchen, Weizen"), ("pretzel", "Brötchen, Weizen"),
         ("oatmeal", "Haferflocken"), ("porridge", "Haferflocken"), ("cereal", "Müsli ohne Zucker"), ("granola", "Müsli ohne Zucker"),
         ("yogurt", "Joghurt, 3,5 %"), ("cheese", "Gouda, 45 %"),
+        ("tangerine", "Mandarine"), ("mandarin", "Mandarine"), ("clementine", "Mandarine"), ("satsuma", "Mandarine"),
+        ("grapefruit", "Orange"), ("grape", "Weintrauben"), ("kiwi", "Kiwi"), ("pear", "Birne"), ("mango", "Mango"),
         ("banana", "Banane"), ("apple", "Apfel"), ("orange", "Orange"), ("citrus", "Orange"),
         ("berry", "Beeren, gemischt"), ("strawberr", "Beeren, gemischt"), ("blueberr", "Beeren, gemischt"),
         ("nut", "Nüsse, gemischt"), ("almond", "Nüsse, gemischt"),
@@ -55,24 +57,61 @@ public enum OfflineEstimator {
     /// Begriffe, die auf Essen hindeuten, aber kein Lebensmittel bestimmen.
     static let genericFood = ["food", "meal", "dish", "dining", "plate", "bowl", "lunch", "dinner", "breakfast", "snack"]
 
+    /// Tierische Lebensmittel, die Vision bei Obst gern verwechselt (z. B. Mandarinenspalten → Lachs).
+    static let animalFoods: Set<String> = [
+        "Lachs, gebraten", "Thunfisch im eigenen Saft", "Rinderhack, gebraten", "Hähnchenbrust, gebraten",
+        "Schnitzel, paniert", "Currywurst mit Sauce", "Döner im Brot", "Reis, gekocht",
+    ]
+
+    /// Obst aus der Liste, als Auswahl, wenn das Foto nach Obst aussieht.
+    static let fruits = ["Mandarine", "Orange", "Apfel", "Banane", "Beeren, gemischt", "Weintrauben", "Kiwi", "Birne", "Mango"]
+
     public struct Result: Equatable, Sendable {
         public var title: String
         public var items: [FoodItem]
         /// Vision hat Essen erkannt, aber nichts Bestimmtes.
         public var looksLikeFood: Bool
+        /// Weitere mögliche Lebensmittel zum schnellen Korrigieren („Stattdessen: …“).
+        public var alternatives: [CatalogFood] = []
+    }
+
+    /// Passt ein Schlüsselwort zum Vision-Begriff? Nur am Wortanfang, damit z. B. "donut" nicht "nut" ist.
+    static func matches(_ identifier: String, _ keyword: String) -> Bool {
+        identifier.lowercased()
+            .split(whereSeparator: { $0 == "_" || $0 == " " || $0 == "-" })
+            .contains { $0.hasPrefix(keyword) }
+    }
+
+    static func catalogFood(for identifier: String) -> CatalogFood? {
+        guard let match = keywords.first(where: { matches(identifier, $0.0) }) else { return nil }
+        return FoodCatalog.all.first { $0.name == match.1 }
     }
 
     /// - Parameter minConfidence: schwächere Treffer werden ignoriert.
     public static func estimate(labels: [Label], minConfidence: Double = 0.15, maxItems: Int = 3) -> Result {
+        let sorted = labels.sorted { $0.confidence > $1.confidence }
+        // Sieht das Foto nach Obst aus, sind Fisch und Fleisch fast immer Verwechslungen.
+        let looksLikeFruit = sorted.contains { $0.confidence >= 0.2 && matches($0.identifier, "fruit") }
+            || sorted.prefix(3).contains { label in label.confidence >= minConfidence && fruits.contains(catalogFood(for: label.identifier)?.name ?? "") }
+        func allowed(_ food: CatalogFood) -> Bool { !(looksLikeFruit && animalFoods.contains(food.name)) }
+
         var picked: [CatalogFood] = []
-        let sorted = labels.filter { $0.confidence >= minConfidence }.sorted { $0.confidence > $1.confidence }
-        for label in sorted {
-            let id = label.identifier.lowercased()
-            guard let match = keywords.first(where: { id.contains($0.0) }),
-                  let food = FoodCatalog.all.first(where: { $0.name == match.1 }),
-                  !picked.contains(food) else { continue }
-            picked.append(food)
-            if picked.count == maxItems { break }
+        var alternatives: [CatalogFood] = []
+        for label in sorted where label.confidence >= 0.05 {
+            guard let food = catalogFood(for: label.identifier), allowed(food),
+                  !picked.contains(food), !alternatives.contains(food) else { continue }
+            if label.confidence >= minConfidence && picked.count < maxItems {
+                picked.append(food)
+            } else {
+                alternatives.append(food)
+            }
+        }
+        if looksLikeFruit {
+            for name in fruits {
+                guard let food = FoodCatalog.all.first(where: { $0.name == name }),
+                      !picked.contains(food), !alternatives.contains(food) else { continue }
+                alternatives.append(food)
+            }
         }
         let items = picked.enumerated().map { index, food in
             FoodItem(name: food.name, grams: food.portion,
@@ -81,8 +120,9 @@ public enum OfflineEstimator {
                      // Der stärkste Treffer gilt als "Portion geschätzt", alle weiteren als "Bitte prüfen".
                      confidence: index == 0 ? .medium : .low, source: .onDevice)
         }
-        let looksLikeFood = !items.isEmpty || sorted.contains { l in genericFood.contains { l.identifier.lowercased().contains($0) } }
+        let looksLikeFood = !items.isEmpty || looksLikeFruit
+            || sorted.contains { l in l.confidence >= minConfidence && genericFood.contains { matches(l.identifier, $0) } }
         let title = picked.first.map { $0.name.components(separatedBy: ",").first ?? $0.name } ?? "Mahlzeit"
-        return Result(title: title, items: items, looksLikeFood: looksLikeFood)
+        return Result(title: title, items: items, looksLikeFood: looksLikeFood, alternatives: Array(alternatives.prefix(8)))
     }
 }

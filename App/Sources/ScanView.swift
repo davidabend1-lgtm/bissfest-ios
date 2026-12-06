@@ -22,6 +22,35 @@ struct ScanView: View {
                         .padding(.top, Theme.Space.l)
                         .accessibilityAddTraits(.isHeader)
 
+                    if !store.hasAPIKey && AnalysisMode.current == .automatic && !store.isDemo {
+                        NavigationLink {
+                            AnalysisSettingsView()
+                        } label: {
+                            HStack(alignment: .top, spacing: Theme.Space.m) {
+                                Image(systemName: "key.fill")
+                                    .foregroundStyle(Theme.warning)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Genaue Erkennung einrichten")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(Theme.textPrimary)
+                                    Text("Ohne Claude-Schlüssel erkennt das iPhone Essen nur grob und verwechselt manches. Mit Schlüssel analysiert VYORA jedes Foto genau.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.textSecondary)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(Theme.Space.l)
+                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     if cameraStatus == .denied || cameraStatus == .restricted {
                         deniedCard
                     } else {

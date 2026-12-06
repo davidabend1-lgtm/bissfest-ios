@@ -51,4 +51,33 @@ final class OfflineEstimatorTests: XCTestCase {
         data = try JSONSerialization.data(withJSONObject: json)
         XCTAssertFalse(try JSONDecoder().decode(Meal.self, from: data).isPending)
     }
+
+    func testMandarinsAreNotSalmon() {
+        // So ähnlich liefert Vision Mandarinenspalten: Lachs vorne, Obst dahinter.
+        let r = OfflineEstimator.estimate(labels: [.init("salmon", 0.45), .init("fruit", 0.4),
+                                                   .init("citrus_fruit", 0.3), .init("tangerine", 0.2)])
+        XCTAssertFalse(r.items.contains { $0.name == "Lachs, gebraten" })
+        XCTAssertEqual(r.items.first?.name, "Orange")
+        XCTAssertTrue(r.items.contains { $0.name == "Mandarine" })
+        XCTAssertTrue(r.alternatives.contains { $0.name == "Apfel" })
+        XCTAssertEqual(r.items.first?.source, .onDevice)
+    }
+
+    func testFishStaysFishWithoutFruit() {
+        let r = OfflineEstimator.estimate(labels: [.init("salmon", 0.6), .init("potato", 0.3)])
+        XCTAssertEqual(r.items.map(\.name), ["Lachs, gebraten", "Kartoffeln, gekocht"])
+    }
+
+    func testWordStartMatching() {
+        XCTAssertNil(OfflineEstimator.catalogFood(for: "donut"))
+        XCTAssertNil(OfflineEstimator.catalogFood(for: "pineapple_juice").flatMap { $0.name == "Apfel" ? $0 : nil })
+        XCTAssertEqual(OfflineEstimator.catalogFood(for: "grapefruit")?.name, "Orange")
+        XCTAssertEqual(OfflineEstimator.catalogFood(for: "grape")?.name, "Weintrauben")
+    }
+
+    func testWeakMatchesBecomeAlternatives() {
+        let r = OfflineEstimator.estimate(labels: [.init("pizza", 0.7), .init("salad", 0.08)])
+        XCTAssertEqual(r.items.map(\.name), ["Pizza Margherita"])
+        XCTAssertEqual(r.alternatives.map(\.name), ["Salat mit Gemüse"])
+    }
 }

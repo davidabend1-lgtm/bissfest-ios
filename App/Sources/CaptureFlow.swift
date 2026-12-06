@@ -28,6 +28,7 @@ struct CaptureFlow: View {
     @State private var hint = ""
     @State private var isAnalyzing = false
     @State private var confirmDiscard = false
+    @State private var alternatives: [CatalogFood] = []
 
     var body: some View {
         Group {
@@ -35,7 +36,8 @@ struct CaptureFlow: View {
                 NavigationStack {
                     ScrollView {
                         MealEditorContent(meal: draft, photo: image, analysis: analysis, hint: $hint,
-                                          onReanalyze: { Task { await analyze(image) } })
+                                          onReanalyze: { Task { await analyze(image) } },
+                                          alternatives: alternatives)
                             .padding(.horizontal, 18)
                             .padding(.bottom, 110)
                     }
@@ -186,6 +188,7 @@ struct CaptureFlow: View {
     private func applyOffline(_ image: UIImage, pending: Bool) async {
         let result = await OfflineAnalyzer.estimate(image)
         analysis = nil
+        alternatives = result.alternatives
         var note: String
         if pending {
             note = "Ohne Internet grob auf dem iPhone geschätzt. Sobald du online bist, schätzt VYORA das Foto automatisch genauer."
@@ -204,6 +207,7 @@ struct CaptureFlow: View {
 
     private func apply(_ result: FoodAnalysis, photoFile: String?) {
         analysis = result
+        alternatives = []
         var meal = result.makeMeal(date: draft?.date ?? Date(), type: draft?.type ?? MealType.suggested(hour: hour),
                                    photoFile: photoFile)
         if let id = draft?.id { meal.id = id }
