@@ -23,9 +23,10 @@ struct PlannerView: View {
     @Environment(AppStore.self) private var store
 
     enum Mode: String, CaseIterable { case today = "Heute", week = "Woche" }
-    @State private var mode: Mode = .today
+    @State private var mode: Mode = DemoData.screen == "plannerweek" ? .week : .today
     @State private var selection: RecipeSelection?
     @State private var focusType: MealType = MealType.suggested(hour: Calendar.current.component(.hour, from: Date()))
+    @State private var didPickFocus = false
 
     var body: some View {
         NavigationStack {
@@ -55,7 +56,20 @@ struct PlannerView: View {
             .vyoraScreen()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $selection) { RecipeSheet(selection: $0) }
+            .onAppear(perform: pickOpenSlot)
         }
+    }
+
+    /// Vorschläge zuerst für die nächste Mahlzeit, die heute noch offen ist.
+    private func pickOpenSlot() {
+        guard !didPickFocus else { return }
+        didPickFocus = true
+        let today = Date()
+        let taken = Set(store.meals(on: today).map(\.type)).union(store.plans(on: today).map(\.type))
+        let all = MealType.allCases
+        guard let start = all.firstIndex(of: focusType) else { return }
+        let order = Array(all[start...]) + Array(all[..<start])
+        if let open = order.first(where: { !taken.contains($0) }) { focusType = open }
     }
 
     private func slots(profile: Profile) -> some View {
@@ -88,7 +102,7 @@ struct PlannerView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(minHeight: 44)
                     } else if logged.isEmpty {
-                        Button("Vorschläge") { focusType = type }
+                        Button("Vorschläge") { focusType = type; didPickFocus = true }
                             .font(.subheadline.weight(.semibold))
                             .frame(minHeight: 44)
                     }
@@ -193,10 +207,44 @@ struct PlannerView: View {
             }
             .padding(.horizontal, Theme.Space.l)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
+            shoppingList(days: days)
+        }
+    }
+
+    /// Zutaten aller noch offenen Pläne der nächsten 7 Tage.
+    private func shoppingList(days: [Date]) -> some View {
+        let items = ShoppingList.items(for: days.flatMap { store.openPlans(on: $0) })
+        return Card {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                HStack {
                     Text("Einkaufsliste").font(.headline)
-                    Text("Kommt in einer späteren Version: Zutaten geplanter Rezepte automatisch gesammelt.")
+                    Spacer()
+                    if !items.isEmpty {
+                        ShareLink(item: ShoppingList.text(items)) {
+                            Label("Teilen", systemImage: "square.and.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                        }
+                    }
+                }
+                if items.isEmpty {
+                    Text("Plane Rezepte für die nächsten Tage, dann sammelt VYORA die Zutaten hier.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(items, id: \.food) { item in
+                            HStack {
+                                Text(item.food).font(.body)
+                                Spacer()
+                                Text("\(Int(item.grams)) g")
+                                    .font(.body.monospacedDigit())
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                            .frame(minHeight: 40)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    Text("Mengen verzehrfertig, z. B. Reis gekocht. Nur Pläne, die noch nicht gegessen sind.")
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
             }

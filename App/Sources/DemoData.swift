@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Beispieldaten für Bildschirmfotos
-/// (Startargument `-demoScreen today|result|nutrition|scan|planner|insights|onboarding`).
+/// (Startargument `-demoScreen today|result|nutrition|scan|planner|plannerweek|insights|onboarding`).
 /// Nur in Debug-Builds aktiv.
 enum DemoData {
     static var screen: String? {

@@ -375,6 +375,13 @@ struct OnboardingView: View {
                 Text("Your nutrition. Your rhythm.").font(.subheadline).foregroundStyle(Theme.textSecondary)
             }
             .accessibilityElement(children: .combine)
+            if store.loadProblem {
+                Label("Deine gespeicherten Daten ließen sich nicht lesen. Eine Kopie liegt sicher im App-Ordner, VYORA startet neu.",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
+                    .padding(.horizontal, Theme.Space.xl)
+            }
         }
         .frame(maxWidth: .infinity)
     }

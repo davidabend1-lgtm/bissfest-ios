@@ -27,6 +27,7 @@ struct CaptureFlow: View {
     @State private var errorText: String?
     @State private var hint = ""
     @State private var isAnalyzing = false
+    @State private var confirmDiscard = false
 
     var body: some View {
         Group {
@@ -55,8 +56,14 @@ struct CaptureFlow: View {
                     }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Verwerfen") { dismiss() }
+                            Button("Verwerfen") { confirmDiscard = true }
                         }
+                    }
+                    .confirmationDialog("Diese Schätzung verwerfen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Verwerfen", role: .destructive) { dismiss() }
+                        Button("Weiter prüfen", role: .cancel) {}
+                    } message: {
+                        Text("Die Mahlzeit wird nicht gespeichert.")
                     }
                     .navigationTitle("Prüfen & bestätigen")
                     .navigationBarTitleDisplayMode(.inline)

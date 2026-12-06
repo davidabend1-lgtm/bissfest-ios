@@ -12,7 +12,7 @@ enum FoodAnalyzer {
 
         var errorDescription: String? {
             switch self {
-            case .noKey: "Für die Foto-Analyse fehlt der API-Schlüssel. Du kannst ihn unter Profil > Einstellungen eintragen."
+            case .noKey: "Für die Foto-Analyse fehlt der API-Schlüssel. Du kannst ihn unter Profil > Foto-Analyse eintragen."
             case .imageEncoding: "Das Foto konnte nicht gelesen werden."
             case .offline: "Keine Internetverbindung. Du kannst die Mahlzeit auch ohne Foto eintragen."
             }

@@ -76,11 +76,24 @@ jobs:
           sleep 20
           # VYORA ist in Version 1 nur dunkel.
           xcrun simctl ui "$UDID" appearance dark
-          for SCREEN in today result nutrition scan planner insights onboarding; do
+          for SCREEN in today result nutrition scan planner plannerweek insights onboarding; do
             xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -demoScreen $SCREEN -AppleLanguages "(de)" -AppleLocale de_DE
-            # Der Simulator ist auf den Mac-Rechnern von GitHub oft langsam: großzügig warten.
-            sleep 12
-            xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}.png"
+            # Der Simulator ist auf den Mac-Rechnern von GitHub oft langsam. Ein Bild nur mit dem
+            # dunklen Startbildschirm ist sehr klein (unter 40 KB): dann warten und erneut aufnehmen.
+            for TRY in 1 2 3 4 5; do
+              sleep 10
+              xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}.png"
+              # Größe einer verkleinerten Kopie vergleichen (das Original ist immer groß).
+              sips -Z 1000 "screenshots/${SCREEN}.png" --out /tmp/check.png >/dev/null
+              SIZE=$(stat -f%z /tmp/check.png)
+              if [ "$SIZE" -gt 40000 ]; then break; fi
+              echo "$SCREEN: Versuch $TRY zeigt noch den Startbildschirm ($SIZE Bytes)"
+            done
+            # Das Onboarding erscheint als Vollbild-Blatt kurz nach dem Start.
+            if [ "$SCREEN" = onboarding ]; then
+              sleep 6
+              xcrun simctl io "$UDID" screenshot "screenshots/${SCREEN}.png"
+            fi
           done
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
       - name: Bildschirmfotos hochladen

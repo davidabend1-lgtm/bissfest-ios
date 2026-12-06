@@ -12,6 +12,7 @@ struct MealEditorContent: View {
     @State private var answeredQuestion: String?
     @State private var showCatalog = false
     @State private var showHow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -158,7 +159,7 @@ struct MealEditorContent: View {
                 .tint(Theme.accent)
             }
         }
-        .animation(.snappy, value: n.kcal)
+        .animation(reduceMotion ? nil : .snappy, value: n.kcal)
     }
 
     private func macro(_ title: String, _ value: Double) -> some View {
@@ -187,7 +188,7 @@ struct MealEditorContent: View {
             FlowLayout(spacing: 8) {
                 ForEach(Array(analysis.questionOptions.enumerated()), id: \.offset) { _, option in
                     Chip(title: option.label, selected: false) {
-                        withAnimation(.snappy) {
+                        withAnimation(reduceMotion ? nil : .snappy) {
                             if option.kcalDelta != 0 || option.fatDelta != 0 {
                                 meal.items.append(FoodAnalysis.adjustmentItem(for: option))
                             }

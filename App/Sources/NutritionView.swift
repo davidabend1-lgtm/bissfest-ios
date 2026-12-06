@@ -14,6 +14,8 @@ struct NutritionView: View {
 
     @State private var period: Period = .day
     @State private var metric: Metric = .energy
+    /// Filter für die Tagesansicht: nil = alle Mahlzeiten.
+    @State private var mealFilter: MealType?
 
     var body: some View {
         NavigationStack {
@@ -48,13 +50,24 @@ struct NutritionView: View {
 
     @ViewBuilder
     private func day(profile: Profile, targets: DailyTargets) -> some View {
-        let meals = store.meals(on: Date())
+        let allMeals = store.meals(on: Date())
+        let meals = allMeals.filter { mealFilter == nil || $0.type == mealFilter }
         let totals = meals.reduce(Nutrients.zero) { $0 + $1.nutrients }
         let hasEstimates = meals.contains { $0.source.isEstimate }
-        if meals.isEmpty {
+        if allMeals.isEmpty {
             Card {
                 Text("Heute noch keine Einträge. Sobald du etwas erfasst, siehst du hier die Details mit Quelle.")
                     .foregroundStyle(Theme.textSecondary)
+            }
+        } else {
+            let types = MealType.allCases.filter { type in allMeals.contains { $0.type == type } }
+            if types.count > 1 {
+                FlowLayout(spacing: 8) {
+                    Chip(title: "Alle", selected: mealFilter == nil) { mealFilter = nil }
+                    ForEach(types, id: \.self) { type in
+                        Chip(title: type.label, selected: mealFilter == type) { mealFilter = type }
+                    }
+                }
             }
         }
         Card(padding: 18) {
@@ -66,7 +79,9 @@ struct NutritionView: View {
                 NutrientBar(title: "Protein", value: totals.protein, target: targets.proteinG,
                             note: "Sinnvoller Bereich etwa \(Int(targets.proteinRangeG.lowerBound))–\(Int(targets.proteinRangeG.upperBound)) g")
                 NutrientBar(title: "Kohlenhydrate", value: totals.carbs, target: targets.carbsG, note: "Richtwert aus deinem Tagesziel")
-                NutrientBar(title: "Fett", value: totals.fat, target: targets.fatG, note: "Richtwert etwa 30 % der Energie")
+                NutrientBar(title: "Fett", value: totals.fat, target: targets.fatG,
+                            note: hasEstimates ? "Fotos unterschätzen Fett oft · Öl und Butter prüfen"
+                                               : "Richtwert etwa 30 % der Energie")
                 NutrientBar(title: "Ballaststoffe", value: totals.fiber, target: targets.fiberG,
                             note: "Für manche Lebensmittel fehlen Angaben")
             }
