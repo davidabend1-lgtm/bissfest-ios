@@ -35,8 +35,10 @@ final class SecurityTests: XCTestCase {
 
     func testBlankHintIsLeftOut() throws {
         let data = try ClaudeFoodRequest.body(jpegBase64: "QUJD", hint: " \n\t ")
-        let body = String(decoding: data, as: UTF8.self)
-        XCTAssertFalse(body.contains("Hinweis der Person"))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let messages = try XCTUnwrap(json["messages"] as? [[String: Any]])
+        let content = try XCTUnwrap(messages.first?["content"] as? [[String: Any]])
+        XCTAssertEqual(content.last?["text"] as? String, "Analysiere diese Mahlzeit.")
     }
 
     func testAnalysisIsSanitized() throws {
