@@ -83,7 +83,41 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
     }
 
     public static func decode(_ data: Data) throws -> FoodAnalysis {
-        try JSONDecoder().decode(FoodAnalysis.self, from: data)
+        try JSONDecoder().decode(FoodAnalysis.self, from: data).sanitized()
+    }
+
+    /// Antworten aus dem Internet nie blind übernehmen: Anzahl, Textlänge und Zahlen begrenzen,
+    /// Steuerzeichen entfernen. Schützt Anzeige und Speicher vor unsinnigen oder manipulierten Werten.
+    public func sanitized() -> FoodAnalysis {
+        func delta(_ v: Double, _ limit: Double) -> Double { clamp(v, -limit, limit) }
+        return FoodAnalysis(
+            isFood: isFood,
+            title: Self.cleanText(title, max: 80),
+            items: items.prefix(Self.maxItems).map { i in
+                var item = i
+                item.name = Self.cleanText(i.name, max: 80)
+                return item
+            },
+            note: Self.cleanText(note, max: 400),
+            questionText: Self.cleanText(questionText, max: 200),
+            questionOptions: questionOptions.prefix(Self.maxOptions).map { o in
+                Option(label: Self.cleanText(o.label, max: 80), kcalDelta: delta(o.kcalDelta, 2000),
+                       proteinDelta: delta(o.proteinDelta, 200), carbsDelta: delta(o.carbsDelta, 300),
+                       fatDelta: delta(o.fatDelta, 200))
+            })
+    }
+
+    public static let maxItems = 12
+    public static let maxOptions = 4
+
+    /// Text auf eine Zeile ohne Steuerzeichen bringen und kürzen.
+    public static func cleanText(_ text: String, max: Int) -> String {
+        let scalars = text.unicodeScalars.map { scalar -> Character in
+            CharacterSet.controlCharacters.contains(scalar) || CharacterSet.newlines.contains(scalar)
+                ? " " : Character(scalar)
+        }
+        let flat = String(scalars).split(whereSeparator: { $0 == " " }).joined(separator: " ")
+        return flat.count > max ? String(flat.prefix(max - 1)) + "…" : flat
     }
 
     /// In eine Mahlzeit umwandeln. Unsinnige Werte (negativ, riesig) werden begrenzt.
@@ -105,9 +139,11 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
 
     /// Gewählte Antwort als eigener Posten, damit sie sichtbar und rückgängig zu machen bleibt.
     public static func adjustmentItem(for option: Option) -> FoodItem {
-        FoodItem(name: option.label, grams: 100,
-                 per100g: Per100g(kcal: option.kcalDelta, protein: option.proteinDelta,
-                                  carbs: option.carbsDelta, fat: option.fatDelta, fiber: 0),
+        let o = FoodAnalysis(isFood: true, title: "", items: [], note: "", questionText: "",
+                             questionOptions: [option]).sanitized().questionOptions[0]
+        return FoodItem(name: o.label, grams: 100,
+                 per100g: Per100g(kcal: o.kcalDelta, protein: o.proteinDelta,
+                                  carbs: o.carbsDelta, fat: o.fatDelta, fiber: 0),
                  confidence: .medium, source: .aiPhoto)
     }
 }
@@ -195,11 +231,32 @@ public enum ClaudeFoodRequest {
         ]
     }
 
+    /// Längster Hinweis, der mitgeschickt wird (begrenzt Kosten und Missbrauch).
+    public static let maxHintLength = 300
+
+    /// Nur Anfragen an diesen Rechner sind erlaubt.
+    public static let allowedHost = "api.anthropic.com"
+
+    /// Prüft, ob eine Antwort wirklich von der Claude-API über HTTPS kommt (keine Umleitung).
+    public static func isTrustedResponse(url: URL?) -> Bool {
+        guard let url else { return false }
+        return url.scheme == "https" && url.host == allowedHost
+    }
+
+    /// Grobe Prüfung eines eingegebenen API-Schlüssels, bevor er gespeichert wird.
+    /// Fängt Tippfehler und versehentlich eingefügten Text ab, ohne den Schlüssel zu übertragen.
+    public static func isPlausibleAPIKey(_ key: String) -> Bool {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+        return key.hasPrefix("sk-ant-") && (20...300).contains(key.count)
+            && key.unicodeScalars.allSatisfy(allowed.contains)
+    }
+
     /// JSON-Körper der Anfrage.
     public static func body(jpegBase64: String, hint: String?) throws -> Data {
         var text = "Analysiere diese Mahlzeit."
-        if let hint, !hint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            text += " Hinweis der Person: \(hint)"
+        let cleanHint = FoodAnalysis.cleanText(hint ?? "", max: maxHintLength)
+        if !cleanHint.isEmpty {
+            text += " Hinweis der Person: \(cleanHint)"
         }
         let payload: [String: Any] = [
             "model": model,
@@ -250,7 +307,7 @@ public enum ClaudeFoodRequest {
                 case 401: "Der API-Schlüssel stimmt nicht. Bitte in den Einstellungen prüfen."
                 case 429: "Gerade zu viele Anfragen. Bitte gleich noch einmal versuchen."
                 case 529, 500...599: "Der Analyse-Dienst ist gerade überlastet. Bitte gleich noch einmal versuchen."
-                default: "Fehler \(status): \(message)"
+                default: "Fehler \(status): \(FoodAnalysis.cleanText(message, max: 200))"
                 }
             }
         }

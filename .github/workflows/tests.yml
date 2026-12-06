@@ -5,8 +5,11 @@ on:
     types: [opened, synchronize, reopened, labeled]
   push:
 
+# Sicherheit: Standardmäßig darf kein Job etwas im Repository ändern. Nur der kleine Job
+# "screenshots-ablegen" bekommt Schreibrechte, und nur bei PRs aus diesem Repository
+# (nie bei Forks). Kein pull_request_target: fremder Code läuft nie mit Schreibrechten.
 permissions:
-  contents: write
+  contents: read
 
 # Neuer Push auf denselben Zweig bricht den alten Lauf ab (spart Mac-Minuten).
 concurrency:
@@ -19,8 +22,11 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     container: swift:6.0
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Tests Rechenkern
         working-directory: Packages/VyoraCore
         run: swift test
@@ -32,7 +38,9 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Neuestes Xcode wählen
         run: |
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
@@ -99,20 +107,44 @@ jobs:
             fi
           done
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
+          # Verkleinern (reicht zum Ansehen, hält den Zweig klein).
+          for f in screenshots/*.png; do sips -Z 1000 "$f" >/dev/null; done
       - name: Bildschirmfotos hochladen
         if: contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots
           path: screenshots
-      - name: Bildschirmfotos im Zweig "screenshots" ablegen
-        if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
+          retention-days: 7
+
+  screenshots-ablegen:
+    # Legt die Bildschirmfotos im Zweig "screenshots" ab. Eigener kleiner Job mit Schreibrecht,
+    # der keinen Code aus dem PR ausführt. Nie bei Forks.
+    needs: ios-build
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screenshots
+          path: screenshots
+      - name: Im Zweig "screenshots" ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          for f in screenshots/*.png; do sips -Z 1000 "$f" >/dev/null; done
+          # Nur PNG-Dateien übernehmen.
+          find screenshots -type f ! -name '*.png' -delete
           cd screenshots
           git init -q -b screenshots
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -qm "Bildschirmfotos ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}" screenshots

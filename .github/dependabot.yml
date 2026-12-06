@@ -1,0 +1,11 @@
+# Hält die in den Workflows verwendeten GitHub-Actions aktuell (Sicherheitsupdates).
+# Dependabot öffnet dafür kleine Pull Requests; sie laufen ohne Schreibrechte.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

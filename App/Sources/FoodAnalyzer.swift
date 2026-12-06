@@ -9,12 +9,14 @@ enum FoodAnalyzer {
         case noKey
         case imageEncoding
         case offline
+        case untrustedResponse
 
         var errorDescription: String? {
             switch self {
             case .noKey: "Für die Foto-Analyse fehlt der API-Schlüssel. Du kannst ihn unter Profil > Foto-Analyse eintragen."
             case .imageEncoding: "Das Foto konnte nicht gelesen werden."
             case .offline: "Keine Internetverbindung. Du kannst die Mahlzeit auch ohne Foto eintragen."
+            case .untrustedResponse: "Die Verbindung zum Analyse-Dienst war nicht vertrauenswürdig. Bitte in einem anderen WLAN erneut versuchen."
             }
         }
     }
@@ -26,9 +28,30 @@ enum FoodAnalyzer {
 
     /// Fehler, bei denen die grobe Schätzung auf dem iPhone einspringt.
     static func shouldFallBackOffline(_ error: Error) -> Bool {
-        if let failure = error as? Failure { return failure == .offline || failure == .noKey }
+        if let failure = error as? Failure { return failure == .offline || failure == .noKey || failure == .untrustedResponse }
         if let urlError = error as? URLError { return offlineCodes.contains(urlError.code) }
         return false
+    }
+
+    /// Eigene Verbindung ohne Zwischenspeicher, ohne Cookies und ohne Weiterleitungen:
+    /// Foto, Antwort und Schlüssel landen nirgends auf dem Gerät und gehen nur an api.anthropic.com.
+    /// HTTPS erzwingt iOS (App Transport Security ohne Ausnahmen).
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.tlsMinimumSupportedProtocolVersion = .TLSv12
+        config.timeoutIntervalForResource = 120
+        return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+    }()
+
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            nil
+        }
     }
 
     static func analyze(_ image: UIImage, hint: String?) async throws -> FoodAnalysis {
@@ -51,10 +74,11 @@ enum FoodAnalyzer {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await session.data(for: request)
         } catch let error as URLError where Self.offlineCodes.contains(error.code) {
             throw Failure.offline
         }
+        guard ClaudeFoodRequest.isTrustedResponse(url: response.url) else { throw Failure.untrustedResponse }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         return try ClaudeFoodRequest.parse(status: status, data: data)
     }
