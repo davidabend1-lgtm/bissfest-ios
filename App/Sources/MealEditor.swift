@@ -8,8 +8,11 @@ struct MealEditorContent: View {
     var analysis: FoodAnalysis?
     @Binding var hint: String
     var onReanalyze: (() -> Void)?
+    /// Andere mögliche Lebensmittel der Schätzung auf dem iPhone, zum schnellen Korrigieren.
+    var alternatives: [CatalogFood] = []
 
     @State private var answeredQuestion: String?
+    @State private var replacedWith: String?
     @State private var showCatalog = false
     @State private var showHow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,6 +35,10 @@ struct MealEditorContent: View {
                 Text("\(meal.items.count) Bestandteile erkannt. Passe Mengen an, entferne Falsches und ergänze, was fehlt.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
+            }
+
+            if !alternatives.isEmpty && replacedWith == nil {
+                alternativesCard
             }
 
             if let analysis, !analysis.questionText.isEmpty, answeredQuestion == nil {
@@ -97,6 +104,44 @@ struct MealEditorContent: View {
                 }
             }
         }
+    }
+
+    /// Die Erkennung auf dem iPhone ist grob: ein Antippen ersetzt die Bestandteile.
+    private var alternativesCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Label("Nicht richtig erkannt?", systemImage: "questionmark.circle")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.warning)
+            Text("Ohne Internet erkennt das iPhone Essen nur grob. Tippe an, was auf dem Foto ist.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+            FlowLayout(spacing: 8) {
+                ForEach(alternatives) { food in
+                    Chip(title: food.name, selected: false) {
+                        var item = food.item()
+                        item.gramsMin = (food.portion * 0.6).rounded()
+                        item.gramsMax = (food.portion * 1.4).rounded()
+                        item.confidence = .medium
+                        meal.items = [item]
+                        meal.title = food.name.components(separatedBy: ",").first ?? food.name
+                        replacedWith = food.name
+                    }
+                }
+            }
+            Button {
+                showCatalog = true
+            } label: {
+                Label("Etwas anderes suchen", systemImage: "magnifyingglass")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+            .foregroundStyle(Theme.accent)
+        }
+        .padding(Theme.Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+            .stroke(Theme.warning.opacity(0.4), lineWidth: 1))
     }
 
     /// Fotos unterschätzen Fett am stärksten (Öl, Butter, Dressing). Ein Tipp ergänzt es.
