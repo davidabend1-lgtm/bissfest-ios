@@ -2,6 +2,7 @@ name: Tests
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
 
 permissions:
@@ -63,7 +64,9 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
+      # Bildschirmfotos kosten viele Mac-Minuten: nur mit dem Label "bildschirmfotos" am PR.
       - name: Bildschirmfotos im Simulator
+        if: contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/VYORA.app
           mkdir -p screenshots
@@ -97,12 +100,13 @@ jobs:
           done
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
       - name: Bildschirmfotos hochladen
+        if: contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
           path: screenshots
       - name: Bildschirmfotos im Zweig "screenshots" ablegen
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
         run: |
           for f in screenshots/*.png; do sips -Z 1000 "$f" >/dev/null; done
           cd screenshots
