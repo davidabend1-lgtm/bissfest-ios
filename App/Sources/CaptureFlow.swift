@@ -11,13 +11,15 @@ struct CaptureRequest: Identifiable {
     var source: CaptureSource
 }
 
-/// Foto aufnehmen → analysieren → prüfen und anpassen → speichern.
+/// Foto aufnehmen → analysieren → speichern.
+/// Mit „Automatisch speichern“ (Standard) landet eine erkannte Mahlzeit sofort im Tagebuch,
+/// sonst und bei unklarer Erkennung öffnet sich die Prüfansicht.
 struct CaptureFlow: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var request: CaptureRequest
-    /// Nach dem Speichern (z. B. zu „Heute“ wechseln).
-    var onSaved: () -> Void = {}
+    /// Nach dem Speichern (z. B. zu „Heute“ wechseln). `true`, wenn ohne Prüfansicht gespeichert wurde.
+    var onSaved: (Meal, Bool) -> Void = { _, _ in }
 
     @State private var image: UIImage?
     @State private var pickerItem: PhotosPickerItem?
@@ -29,6 +31,10 @@ struct CaptureFlow: View {
     @State private var isAnalyzing = false
     @State private var confirmDiscard = false
     @State private var alternatives: [CatalogFood] = []
+    /// Aufnahmezeit aus dem Foto (Mediathek), sonst jetzt.
+    @State private var photoTaken: Date?
+    /// Automatisch speichern nur nach der ersten Analyse, nie nach „Neu schätzen“.
+    @State private var autoSaveChecked = false
 
     var body: some View {
         Group {
@@ -97,6 +103,7 @@ struct CaptureFlow: View {
             guard let item else { return }
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self), let ui = UIImage(data: data) {
+                    photoTaken = PhotoMetadata.dateTaken(data)
                     image = ui
                 } else {
                     dismiss()
@@ -133,7 +140,7 @@ struct CaptureFlow: View {
             Button("Noch einmal versuchen") { errorText = nil }
                 .buttonStyle(PrimaryButtonStyle())
             Button("Lebensmittel manuell eintragen") {
-                draft = Meal(date: Date(), title: "Mahlzeit", type: MealType.suggested(hour: hour), items: [])
+                draft = Meal(date: mealDate, title: "Mahlzeit", type: AutoCapture.mealType(at: mealDate), items: [])
             }
             .buttonStyle(SecondaryButtonStyle())
             Button("Abbrechen") { dismiss() }
@@ -145,7 +152,8 @@ struct CaptureFlow: View {
         .vyoraScreen()
     }
 
-    private var hour: Int { Calendar.current.component(.hour, from: Date()) }
+    /// Zeitpunkt der Mahlzeit: Aufnahmezeit des Fotos, wenn plausibel, sonst jetzt.
+    private var mealDate: Date { AutoCapture.mealDate(photoTaken: photoTaken) }
 
     @MainActor
     private func analyze(_ image: UIImage) async {
@@ -186,7 +194,7 @@ struct CaptureFlow: View {
     /// Grobe Schätzung auf dem iPhone (Vision + eingebaute Liste).
     @MainActor
     private func applyOffline(_ image: UIImage, pending: Bool) async {
-        let result = await OfflineAnalyzer.estimate(image)
+        let result = await OfflineAnalyzer.estimate(image, typicalPortions: PortionMemory.typicalGrams(from: store.meals))
         analysis = nil
         alternatives = result.alternatives
         var note: String
@@ -197,31 +205,51 @@ struct CaptureFlow: View {
         } else {
             note = "Auf dem iPhone grob geschätzt. Mit einem API-Schlüssel (Profil > Foto-Analyse) wird die Analyse genauer."
         }
+        if result.usesPersonalPortions {
+            note += " Mengen nach deinen bisherigen Portionen."
+        }
         if result.items.isEmpty {
             note += " Nichts Bestimmtes erkannt: bitte unten Lebensmittel hinzufügen."
         }
-        draft = Meal(id: draft?.id ?? UUID(), date: draft?.date ?? Date(), title: result.title,
-                     type: draft?.type ?? MealType.suggested(hour: hour), items: result.items,
+        draft = Meal(id: draft?.id ?? UUID(), date: draft?.date ?? mealDate, title: result.title,
+                     type: draft?.type ?? AutoCapture.mealType(at: mealDate), items: result.items,
                      photoFile: draft?.photoFile, note: note, pendingAnalysis: pending ? true : nil)
+        autoSaveIfPossible()
     }
 
     private func apply(_ result: FoodAnalysis, photoFile: String?) {
         analysis = result
         alternatives = []
-        var meal = result.makeMeal(date: draft?.date ?? Date(), type: draft?.type ?? MealType.suggested(hour: hour),
+        var meal = result.makeMeal(date: draft?.date ?? mealDate, type: draft?.type ?? AutoCapture.mealType(at: mealDate),
                                    photoFile: photoFile)
         if let id = draft?.id { meal.id = id }
         draft = meal
+        autoSaveIfPossible()
     }
 
-    private func save() {
+    /// Erkannte Mahlzeit ohne Prüfansicht speichern (Einstellung „Automatisch speichern“).
+    /// Eine offene Rückfrage wird übersprungen: die Schätzung nimmt die übliche Zubereitung an.
+    private func autoSaveIfPossible() {
+        guard !autoSaveChecked else { return }
+        autoSaveChecked = true
+        guard CaptureSettings.autoSave, request.source != .demo, var meal = draft,
+              AutoCapture.decide(meal) == .save else { return }
+        if let analysis, !analysis.questionText.isEmpty {
+            let question = "Ohne Rückfrage gespeichert („\(analysis.questionText)“). Bei Bedarf über „Ändern“ anpassen."
+            meal.note = [meal.note, question].compactMap { $0 }.joined(separator: " ")
+            draft = meal
+        }
+        save(automatically: true)
+    }
+
+    private func save(automatically: Bool = false) {
         guard var meal = draft else { return }
         if meal.photoFile == nil, let image, !store.isDemo {
             meal.photoFile = PhotoStore.save(image)
         }
         store.upsert(meal)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        onSaved()
+        onSaved(meal, automatically)
         dismiss()
     }
 }
@@ -231,7 +259,7 @@ struct AnalyzingOverlay: View {
     var image: UIImage
     @State private var step = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let steps = ["Bildqualität prüfen", "Lebensmittel erkennen", "Portionen schätzen", "Nährwerte berechnen"]
+    private let steps = ["Bildqualität prüfen", "Lebensmittel erkennen", "Gewicht schätzen", "Nährwerte berechnen"]
     private let timer = Timer.publish(every: 1.4, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -246,7 +274,9 @@ struct AnalyzingOverlay: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Mahlzeit wird analysiert").font(Theme.title)
-                Text("Das Ergebnis ist eine Schätzung, die du gleich prüfst.")
+                Text(CaptureSettings.autoSave
+                     ? "Erkennung, Gewicht und Nährwerte werden geschätzt und automatisch gespeichert."
+                     : "Das Ergebnis ist eine Schätzung, die du gleich prüfst.")
                     .foregroundStyle(Theme.textSecondary)
             }
             Card {
