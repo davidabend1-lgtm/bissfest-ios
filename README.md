@@ -1,13 +1,14 @@
 # VYORA
 
-Premium-Ernährungsbegleiter fürs iPhone: Mahlzeit scannen, Schätzung prüfen, bewusst speichern. Dazu Nährwerte, ein Planer mit erklärten Vorschlägen und ruhige Einblicke, ohne Druck.
+Premium-Ernährungsbegleiter fürs iPhone: Mahlzeit scannen, den Rest erledigt die App (Erkennung, Gewicht, Nährwerte, Mahlzeit nach Uhrzeit, Speichern). Dazu Nährwerte, ein Planer mit erklärten Vorschlägen und ruhige Einblicke, ohne Druck.
 
 Interaktiver Prototyp und Designsystem: https://claude.ai/artifact/NhWKkp9EEUgunyKmjggcMV
 
 Grundsätze (aus dem VYORA-Handoff):
 
 - **Ehrliche Schätzung**: Fotowerte immer mit „≈“, Kalorien auf 10 gerundet, Spanne und Sicherheit („Sicher erkannt“, „Portion geschätzt“, „Bitte prüfen“). Jede Zahl zeigt ihre Herkunft: KI-Foto, Auf dem iPhone, Datenbank oder Rezept.
-- **Erst prüfen, dann speichern**: Die Analyse schlägt nur vor. Gespeichert wird erst nach „Als Mittagessen speichern“.
+- **Nur scannen**: Mit „Automatisch speichern“ (Standard, Profil > Foto-Analyse) öffnet „Scan“ direkt die Kamera, und eine erkannte Mahlzeit landet sofort im Tagebuch, mit Zeitpunkt aus dem Foto und Mahlzeittyp nach Uhrzeit. Eine Leiste bietet danach „Ändern“ und „Rückgängig“. Wird nichts Eindeutiges erkannt, öffnet sich die Prüfansicht. Ist die Einstellung aus, wird wie früher erst nach „Als Mittagessen speichern“ gespeichert.
+- **Gewicht aus dem Foto**: Claude schätzt je Bestandteil Gramm plus Spanne, mit Größenvergleich (Teller, Besteck, Hand), Fläche × Höhe, Stückzahl × Stückgewicht und lesbaren Packungsangaben. Ohne Internet nimmt VYORA die eigenen üblichen Portionen der Person (Median der letzten bestätigten Mengen), sonst die Standardportion.
 - **Ruhig statt laut**: keine Streaks, keine Schuld- oder Schamsprache, keine medizinischen Versprechen. Kalorien lassen sich ausblenden; unter 18 Jahren gibt es kein Kalorienbudget.
 - **Erklärbar**: Vorgaben, Vorschläge und Einblicke haben jeweils ein „Warum?“.
 - **Privat**: kein Konto, keine Werbung, keine Analyse-Tools. Kamera erst, wenn man scannt. Export als JSON, Löschen mit einem Tipp.
@@ -56,7 +57,7 @@ Den API-Schlüssel trägt man in der App ein (Profil > Foto-Analyse); er liegt i
 
 ### Ohne Internet
 
-- Ohne Internet (oder ohne Schlüssel) erkennt Apples Bilderkennung auf dem iPhone (`VNClassifyImageRequest`, Vision), was auf dem Foto ist. `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 45 Lebensmittel) mit üblicher Portion zu, mit weiter Spanne (±40 %) und Sicherheit höchstens „ungefähr“.
+- Ohne Internet (oder ohne Schlüssel) erkennt Apples Bilderkennung auf dem iPhone (`VNClassifyImageRequest`, Vision), was auf dem Foto ist. `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 45 Lebensmittel) mit der persönlichen Portion (±25 %, aus `PortionMemory`) oder der üblichen Portion zu, mit weiter Spanne (±40 %) und Sicherheit höchstens „ungefähr“.
 - Solche Mahlzeiten sind als „wartet auf Internet“ markiert. Sobald das iPhone wieder online ist (oder die App geöffnet wird), schätzt VYORA sie automatisch mit Claude genauer. „Schätzung so lassen“ beendet das.
 - Einstellung „Nur auf dem iPhone“: nie ein Foto ins Internet, immer die grobe Schätzung.
 - Später (iOS 27, Geräte mit Apple Intelligence): Apples Sprachmodell auf dem Gerät versteht seit WWDC 2026 auch Bilder (Foundation Models, `Attachment`). Damit ginge eine deutlich bessere Offline-Analyse. Die GitHub-Bau-Rechner haben aktuell nur Xcode 26.6, daher noch nicht eingebaut.

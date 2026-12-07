@@ -8,12 +8,33 @@ struct AnalysisSettingsView: View {
     @State private var key = ""
     @State private var mode = AnalysisMode.current
     @State private var keyProblem: String?
+    @State private var autoSave = CaptureSettings.autoSave
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    SectionLabel("Erfassung")
+                    Card {
+                        Toggle(isOn: $autoSave) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Automatisch speichern")
+                                    .font(Theme.body)
+                                Text("Nur scannen: Erkennung, Gewicht, Nährwerte und Mahlzeit nach Uhrzeit passieren von selbst.")
+                                    .font(Theme.footnote)
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .tint(Theme.accent)
+                        .onChange(of: autoSave) { _, value in CaptureSettings.autoSave = value }
+                    }
+                    Text("Ist es an, öffnet „Scan“ direkt die Kamera, und eine erkannte Mahlzeit landet sofort im Tagebuch. Korrigieren kannst du danach mit „Ändern“ oder jederzeit unter „Heute“. Wird nichts Eindeutiges erkannt, öffnet sich die Prüfansicht.")
+                        .font(Theme.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     SectionLabel("Analyse mit Internet")
                     Card {

@@ -1,5 +1,6 @@
 import VyoraCore
 import Foundation
+import ImageIO
 import Network
 import Observation
 import UIKit
@@ -8,7 +9,7 @@ import Vision
 /// Schätzung ganz ohne Internet: Apples Bilderkennung auf dem iPhone (Vision) erkennt,
 /// was auf dem Foto ist, die eingebaute Nährwert-Liste liefert die Werte.
 enum OfflineAnalyzer {
-    static func estimate(_ image: UIImage) async -> OfflineEstimator.Result {
+    static func estimate(_ image: UIImage, typicalPortions: [String: Double] = [:]) async -> OfflineEstimator.Result {
         if DemoData.isActive {
             return OfflineEstimator.estimate(labels: [.init("salmon", 0.7), .init("potato", 0.5), .init("broccoli", 0.4)])
         }
@@ -26,7 +27,30 @@ enum OfflineAnalyzer {
             }
             return (request.results ?? []).prefix(40).map { .init($0.identifier, Double($0.confidence)) }
         }.value
-        return OfflineEstimator.estimate(labels: labels)
+        return OfflineEstimator.estimate(labels: labels, typicalPortions: typicalPortions)
+    }
+}
+
+/// Aufnahmezeit aus den EXIF-Daten eines Fotos (Mediathek). Nichts davon verlässt das Gerät.
+enum PhotoMetadata {
+    static func dateTaken(_ data: Data) -> Date? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
+        let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
+        let value = exif?[kCGImagePropertyExifDateTimeOriginal] as? String
+            ?? tiff?[kCGImagePropertyTIFFDateTime] as? String
+        let offset = exif?[kCGImagePropertyExifOffsetTimeOriginal] as? String
+        return PhotoTimestamp.parse(value, offset: offset)
+    }
+}
+
+/// Wie Mahlzeiten erfasst werden. Einstellbar unter Profil > Foto-Analyse.
+enum CaptureSettings {
+    /// Erkannte Mahlzeiten ohne Prüfansicht speichern (Standard: an).
+    static var autoSave: Bool {
+        get { UserDefaults.standard.object(forKey: "autoSave") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "autoSave") }
     }
 }
 

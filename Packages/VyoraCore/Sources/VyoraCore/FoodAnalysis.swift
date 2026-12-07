@@ -172,7 +172,15 @@ public enum ClaudeFoodRequest {
     Höchstens 8 Bestandteile, Kleinkram zusammenfassen.
     - Namen auf Deutsch, kurz und mit Zubereitung, z. B. "Spaghetti, gekocht".
     - Menge: beste Schätzung in Gramm (verzehrfertig) plus eine ehrliche Spanne grams_min bis grams_max. \
-    Nutze Teller, Besteck, Hände oder Verpackungen als Größenvergleich.
+    Das Gewicht ist genauso wichtig wie die Erkennung. Gehe so vor: \
+    1. Größenvergleich suchen: Ein flacher Speiseteller misst meist 26–28 cm, ein Frühstücksteller 19–21 cm, \
+    eine Gabel etwa 19 cm, ein Esslöffel 17 cm, eine Hand 8–9 cm breit, eine Getränkedose 12 cm hoch. \
+    2. Fläche und Höhe jedes Bestandteils abschätzen (z. B. "bedeckt ein Drittel des Tellers, 2–3 cm hoch") \
+    und über eine typische Dichte in Gramm umrechnen. \
+    3. Zählbares zählen und mit typischem Stückgewicht rechnen (z. B. 3 Kartoffeln à 70 g, 1 Ei 60 g, \
+    1 Scheibe Brot 45 g). \
+    4. Bei Verpackungen mit lesbarer Angabe (Gewicht, Nährwerttabelle) diese verwenden und confidence high setzen. \
+    Ohne Größenvergleich die Spanne breiter machen.
     - Nährwerte je 100 g für den zubereiteten Zustand, angelehnt an den Bundeslebensmittelschlüssel \
     bzw. übliche Nährwerttabellen.
     - Verstecktes Fett (Öl, Butter, Sahne, Dressing) ist die häufigste Fehlerquelle: Foto-Schätzungen \

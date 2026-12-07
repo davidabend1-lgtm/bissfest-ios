@@ -89,7 +89,9 @@ struct ScanView: View {
                         }
                     }
 
-                    Text("Werte aus Fotos sind Schätzungen. Du prüfst jede Mahlzeit, bevor sie gespeichert wird.")
+                    Text(CaptureSettings.autoSave
+                         ? "Werte aus Fotos sind Schätzungen, auch das Gewicht. Erkannte Mahlzeiten werden automatisch gespeichert; korrigieren kannst du jederzeit."
+                         : "Werte aus Fotos sind Schätzungen. Du prüfst jede Mahlzeit, bevor sie gespeichert wird.")
                         .font(.footnote)
                         .foregroundStyle(Theme.textSecondary)
                 }

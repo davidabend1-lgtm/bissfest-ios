@@ -73,6 +73,8 @@ public enum OfflineEstimator {
         public var looksLikeFood: Bool
         /// Weitere mögliche Lebensmittel zum schnellen Korrigieren („Stattdessen: …“).
         public var alternatives: [CatalogFood] = []
+        /// Mindestens eine Menge stammt aus den bisherigen Mahlzeiten der Person.
+        public var usesPersonalPortions = false
     }
 
     /// Passt ein Schlüsselwort zum Vision-Begriff? Nur am Wortanfang, damit z. B. "donut" nicht "nut" ist.
@@ -87,8 +89,12 @@ public enum OfflineEstimator {
         return FoodCatalog.all.first { $0.name == match.1 }
     }
 
-    /// - Parameter minConfidence: schwächere Treffer werden ignoriert.
-    public static func estimate(labels: [Label], minConfidence: Double = 0.15, maxItems: Int = 3) -> Result {
+    /// - Parameters:
+    ///   - minConfidence: schwächere Treffer werden ignoriert.
+    ///   - typicalPortions: persönliche Mengen aus `PortionMemory` (Schlüssel = `PortionMemory.key`).
+    ///     Gibt es eine, ersetzt sie die Standardportion, und die Spanne wird enger (±25 %).
+    public static func estimate(labels: [Label], minConfidence: Double = 0.15, maxItems: Int = 3,
+                                typicalPortions: [String: Double] = [:]) -> Result {
         let sorted = labels.sorted { $0.confidence > $1.confidence }
         // Sieht das Foto nach Obst aus, sind Fisch und Fleisch fast immer Verwechslungen.
         let looksLikeFruit = sorted.contains { $0.confidence >= 0.2 && matches($0.identifier, "fruit") }
@@ -114,8 +120,11 @@ public enum OfflineEstimator {
             }
         }
         let items = picked.enumerated().map { index, food in
-            FoodItem(name: food.name, grams: food.portion,
-                     gramsMin: (food.portion * 0.6).rounded(), gramsMax: (food.portion * 1.4).rounded(),
+            let personal = typicalPortions[PortionMemory.key(food.name)]
+            let grams = personal ?? food.portion
+            let spread = personal == nil ? 0.4 : 0.25
+            return FoodItem(name: food.name, grams: grams,
+                     gramsMin: (grams * (1 - spread)).rounded(), gramsMax: (grams * (1 + spread)).rounded(),
                      per100g: food.per100g,
                      // Der stärkste Treffer gilt als "Portion geschätzt", alle weiteren als "Bitte prüfen".
                      confidence: index == 0 ? .medium : .low, source: .onDevice)
@@ -123,6 +132,8 @@ public enum OfflineEstimator {
         let looksLikeFood = !items.isEmpty || looksLikeFruit
             || sorted.contains { l in l.confidence >= minConfidence && genericFood.contains { matches(l.identifier, $0) } }
         let title = picked.first.map { $0.name.components(separatedBy: ",").first ?? $0.name } ?? "Mahlzeit"
-        return Result(title: title, items: items, looksLikeFood: looksLikeFood, alternatives: Array(alternatives.prefix(8)))
+        let personal = picked.contains { typicalPortions[PortionMemory.key($0.name)] != nil }
+        return Result(title: title, items: items, looksLikeFood: looksLikeFood, alternatives: Array(alternatives.prefix(8)),
+                      usesPersonalPortions: personal)
     }
 }
