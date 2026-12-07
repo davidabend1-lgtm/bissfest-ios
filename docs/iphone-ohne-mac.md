@@ -28,6 +28,11 @@ So kommt VYORA auf dein iPhone, ohne Mac und ohne bezahltes Entwicklerkonto. Git
 1. Auf GitHub im Repository rechts auf **Releases** und dort **Testversion** öffnen.
 2. **VYORA.ipa** herunterladen. Dort liegt immer der neueste Stand von `main`.
 
+**Sicherheit:** Die .ipa nur von dort laden, nie aus anderen Quellen. Wer prüfen will, dass die Datei
+unverändert ist: In Windows im Ordner mit der Datei die Eingabeaufforderung öffnen und
+`certutil -hashfile VYORA.ipa SHA256` eingeben. Die Zahl muss mit der Prüfsumme im Release-Text
+(und in `VYORA.ipa.sha256`) übereinstimmen.
+
 (Alternativ: **Actions > Testversion (.ipa)** > neuester Lauf > Artefakt **VYORA-ipa**. Das ist eine ZIP-Datei, darin liegt die .ipa.)
 
 ## Installieren

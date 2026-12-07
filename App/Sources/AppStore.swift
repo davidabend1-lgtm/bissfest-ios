@@ -28,6 +28,8 @@ final class AppStore {
             hasAPIKey = true
         } else {
             load()
+            // Alte Export-Dateien nicht herumliegen lassen.
+            Self.removeExportFile()
         }
     }
 
@@ -105,13 +107,21 @@ final class AppStore {
         let snapshot = Snapshot(profile: profile, meals: meals, plans: plans,
                                 dismissedInsights: dismissedInsights, insightCategories: insightCategories)
         guard let data = try? encoder.encode(snapshot) else { return nil }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Export.json")
+        let url = Self.exportURL
         do {
-            try data.write(to: url, options: .atomic)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
             return url
         } catch {
             return nil
         }
+    }
+
+    private static var exportURL: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Export.json")
+    }
+
+    static func removeExportFile() {
+        try? FileManager.default.removeItem(at: exportURL)
     }
 
     func setProfile(_ newValue: Profile?) {
@@ -143,6 +153,14 @@ final class AppStore {
         insightCategories = Set(InsightCategory.allCases.filter(\.enabledByDefault))
         // Auch Fotos ohne Mahlzeit (z. B. nach Abbrüchen) entfernen.
         try? FileManager.default.removeItem(at: PhotoStore.directory)
+        // Export und gesicherte unlesbare Kopien gehören auch zu den Daten.
+        Self.removeExportFile()
+        let dir = Self.fileURL.deletingLastPathComponent()
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix("vyora-unlesbar-") {
+            try? FileManager.default.removeItem(at: file)
+        }
+        loadProblem = false
         setProfile(nil)
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import VyoraCore
 
 /// Einstellungen zur Foto-Analyse: Claude-API-Schlüssel und Analyse-Modus.
 /// Datenschutz, Export und Löschen liegen im Profil.
@@ -6,6 +7,7 @@ struct AnalysisSettingsView: View {
     @Environment(AppStore.self) private var store
     @State private var key = ""
     @State private var mode = AnalysisMode.current
+    @State private var keyProblem: String?
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -34,9 +36,22 @@ struct AnalysisSettingsView: View {
                                     .padding(Theme.Space.m)
                                     .background(Theme.surfaceSecondary,
                                                 in: RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
+                                if let keyProblem {
+                                    Text(keyProblem)
+                                        .font(Theme.footnote)
+                                        .foregroundStyle(Theme.error)
+                                }
                                 Button("Schlüssel speichern") {
-                                    Keychain.setAPIKey(trimmedKey)
+                                    guard ClaudeFoodRequest.isPlausibleAPIKey(trimmedKey) else {
+                                        keyProblem = "Das sieht nicht wie ein Claude-API-Schlüssel aus. Er beginnt mit „sk-ant-“ und hat keine Leerzeichen."
+                                        return
+                                    }
+                                    guard Keychain.setAPIKey(trimmedKey) else {
+                                        keyProblem = "Der Schlüssel konnte nicht im Schlüsselbund gespeichert werden. Ist das iPhone entsperrt?"
+                                        return
+                                    }
                                     key = ""
+                                    keyProblem = nil
                                     store.refreshKeyState()
                                 }
                                 .buttonStyle(PrimaryButtonStyle())

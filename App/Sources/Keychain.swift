@@ -21,17 +21,21 @@ enum Keychain {
         return key
     }
 
-    static func setAPIKey(_ key: String?) {
+    /// Speichert (oder löscht bei nil) den Schlüssel. Liefert false, wenn der Schlüsselbund ablehnt.
+    @discardableResult
+    static func setAPIKey(_ key: String?) -> Bool {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(base as CFDictionary)
-        guard let key, !key.isEmpty, let data = key.data(using: .utf8) else { return }
+        guard let key, !key.isEmpty, let data = key.data(using: .utf8) else { return true }
         var add = base
         add[kSecValueData as String] = data
+        // Nur auf diesem iPhone, nur entsperrt; nicht in iCloud-Schlüsselbund oder Backups.
         add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        add[kSecAttrSynchronizable as String] = false
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 }
