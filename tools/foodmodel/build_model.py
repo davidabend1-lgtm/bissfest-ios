@@ -104,10 +104,13 @@ def main():
     image = Image.fromarray(pixels)
     with torch.no_grad():
         reference = encoder(torch.from_numpy(pixels).permute(2, 0, 1).unsqueeze(0).float() / 255)[0].numpy()
-    got = np.array(ml.predict({"image": image})["embedding"]).reshape(-1)
-    cosine = float(np.dot(got, reference) / np.linalg.norm(got) / np.linalg.norm(reference))
-    print(f"Core ML gegen PyTorch: Kosinus {cosine:.4f}")
-    assert cosine > 0.98, "Umwandlung weicht zu stark ab"
+    if sys.platform == "darwin":
+        got = np.array(ml.predict({"image": image})["embedding"]).reshape(-1)
+        cosine = float(np.dot(got, reference) / np.linalg.norm(got) / np.linalg.norm(reference))
+        print(f"Core ML gegen PyTorch: Kosinus {cosine:.4f}")
+        assert cosine > 0.98, "Umwandlung weicht zu stark ab"
+    else:
+        print("Core-ML-Vergleich nur auf macOS möglich, übersprungen.")
 
     # Zero-Shot-Probe mit Text als "Bild": prüft nur, dass die Text-Merkmale sinnvoll sind.
     text_matrix = np.array([e["embedding"] for e in entries])

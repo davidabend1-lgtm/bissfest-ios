@@ -23,7 +23,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # Linux reicht zum Umwandeln (Core ML wird beim App-Bau übersetzt) und ist sofort verfügbar.
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,10 +32,12 @@ jobs:
           persist-credentials: false
       - name: Python einrichten
         run: |
-          brew install uv
-          uv venv -p 3.11 "$RUNNER_TEMP/venv"
+          python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
-          uv pip install -r tools/foodmodel/requirements.txt
+          pip install -q --upgrade pip
+          # PyTorch ohne Grafikkarten-Teile (viel kleiner).
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchvision==0.20.1
+          pip install -q -r tools/foodmodel/requirements.txt
       - name: Modell bauen
         run: |
           source "$RUNNER_TEMP/venv/bin/activate"
@@ -43,7 +46,7 @@ jobs:
           # Feste Zeitstempel und Reihenfolge: gleiche Eingaben, gleiche Zip-Datei.
           find . -exec touch -t 202601010000 {} +
           find FoodCLIP.mlpackage food_labels.json -type f | LC_ALL=C sort | zip -qX FoodModel.zip -@
-          shasum -a 256 FoodModel.zip | tee FoodModel.zip.sha256
+          sha256sum FoodModel.zip | tee FoodModel.zip.sha256
           du -sh FoodModel.zip
           mkdir -p "$GITHUB_WORKSPACE/out" && mv FoodModel.zip FoodModel.zip.sha256 "$GITHUB_WORKSPACE/out/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
