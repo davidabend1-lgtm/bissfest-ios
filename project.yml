@@ -23,7 +23,18 @@ targets:
     platform: iOS
     sources:
       - App/Sources
-      - App/Resources
+      - path: App/Resources
+        excludes:
+          - FoodModel/**
+      # Essens-Erkennung (CLIP als Core ML). Wird beim Bau mit tools/foodmodel/build.sh erzeugt;
+      # fehlt sie, baut die App trotzdem und nutzt die grobe Bilderkennung.
+      - path: App/Resources/FoodModel/FoodCLIP.mlpackage
+        type: file
+        buildPhase: sources
+        optional: true
+      - path: App/Resources/FoodModel/food_labels.json
+        buildPhase: resources
+        optional: true
       # Datenschutz-Manifest (Pflicht im App Store), muss als Ressource ins App-Bundle.
       - path: App/Privacy/PrivacyInfo.xcprivacy
         buildPhase: resources

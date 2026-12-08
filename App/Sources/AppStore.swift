@@ -168,11 +168,14 @@ final class AppStore {
         } else {
             meals.append(meal)
         }
+        // Korrekturen fließen in das, was VYORA aus Fotos gelernt hat.
+        PersonalFoodStore.shared.update(meal: meal)
         save()
     }
 
     func delete(_ meal: Meal) {
         meals.removeAll { $0.id == meal.id }
+        PersonalFoodStore.shared.forget(mealID: meal.id)
         if let file = meal.photoFile {
             try? FileManager.default.removeItem(at: PhotoStore.url(for: file))
         }
@@ -181,6 +184,7 @@ final class AppStore {
 
     func deleteAll() {
         for meal in meals { delete(meal) }
+        PersonalFoodStore.shared.removeAll()
         plans = []
         products = [:]
         dismissedInsights = []

@@ -25,9 +25,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  food-model:
+    # Essens-Erkennung (CLIP als Core ML) auf Linux erzeugen: schnell verfügbar, PyTorch gibt es dort sicher.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Essensmodell bauen
+        run: bash tools/foodmodel/build.sh "$RUNNER_TEMP/FoodModel"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FoodModel
+          path: ${{ runner.temp }}/FoodModel
+          retention-days: 3
+
   ipa:
-    # Xcode 27 (iOS-27-SDK) für Apple Intelligence mit Fotos. Nur auf Apple-Silicon-Runnern.
-    runs-on: xcode-27
+    needs: food-model
+    # Intel-Mac: Apple-Silicon-Rechner sind bei GitHub oft stundenlang ausgelastet. Ist Xcode 27
+    # installiert, wird damit gebaut und Apple Intelligence mit Fotos eingeschaltet (IOS27_SDK).
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +57,18 @@ jobs:
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          if [ "$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')" -ge 27 ]; then
+            echo "SWIFT_FLAGS=IOS27_SDK" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Kein Xcode 27: Apple Intelligence mit Fotos ist in diesem Bau aus."
+            echo "SWIFT_FLAGS=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Essensmodell holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: FoodModel
+          path: App/Resources/FoodModel
 
       - name: Projekt erzeugen
         run: |
@@ -56,6 +86,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="\$(inherited) $SWIFT_FLAGS" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
 
       - name: .ipa packen
@@ -73,6 +104,9 @@ jobs:
             if [ -e "$APP/Frameworks/$REL" ]; then echo "OK      $REL"; else echo "::error::Fehlt in der App: Frameworks/$REL"; MISSING=1; fi
           done
           test $MISSING -eq 0
+          # Ohne Essens-Erkennung wäre die Testversion deutlich schlechter: dann lieber gar keine.
+          test -d "$APP/FoodCLIP.mlmodelc" || { echo "::error::Essensmodell fehlt in der App"; exit 1; }
+          test -f "$APP/food_labels.json" || { echo "::error::food_labels.json fehlt in der App"; exit 1; }
           (cd "$RUNNER_TEMP/ipa" && zip -qry VYORA.ipa Payload)
           mkdir -p out
           mv "$RUNNER_TEMP/ipa/VYORA.ipa" out/VYORA.ipa

@@ -1,0 +1,6 @@
+torch==2.5.1
+torchvision==0.20.1
+open_clip_torch==2.29.0
+coremltools==8.3.0
+numpy==1.26.4
+pillow==11.0.0

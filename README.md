@@ -59,14 +59,18 @@ Den API-Schlüssel trägt man in der App ein (Profil > Foto-Analyse); er liegt i
 
 ### Ohne Internet (Standard)
 
-Standard ist „Nur auf dem iPhone“: Kein Foto verlässt das Gerät.
+Standard ist „Nur auf dem iPhone“: Kein Foto verlässt das Gerät. Reihenfolge der Schätzung:
 
-1. **Apple Intelligence** (iOS 27, iPhone 15 Pro oder neuer): `AppleIntelligenceAnalyzer` gibt das Foto mit den Begriffen der Bilderkennung als Hinweis an Apples Sprachmodell auf dem Gerät (Foundation Models, `Attachment`, geführte Ausgabe `@Generable`). Es nennt Bestandteile mit Gewicht. `OnDeviceAnalysis` (Rechenkern) nimmt die Nährwerte je 100 g aus der eingebauten Liste, wo `FoodMatcher` den Namen zuordnen kann (deutsche Zusammensetzungen wie „Rinderhack“ → „hack“), begrenzt Mengen auf ¼ bis 4 Portionen, mischt persönliche Portionen ein und prüft unbekannte Nährwerte (Energie gegen Makros).
-2. **Rückfall Bilderkennung** (alle iPhones): `VNClassifyImageRequest` auf dem ganzen Foto und dem auffälligsten Ausschnitt (meist der Teller). `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 165 Lebensmittel und Gerichte) mit persönlicher oder üblicher Portion zu, mit weiter Spanne.
+1. **Gelernt aus eigenen Mahlzeiten** (`PersonalFoodMemory`): Zu jedem gescannten Foto merkt sich VYORA den Merkmalsvektor und die gespeicherte Mahlzeit. Bestätigte oder korrigierte Mahlzeiten (Prüfansicht, „Ändern“, Antippen eines Vorschlags) zählen. Sieht ein neues Foto einem früheren sehr ähnlich (Kosinus ≥ 0,88), übernimmt VYORA dessen Bestandteile und Mengen.
+2. **Apple Intelligence** (iOS 27, iPhone 15 Pro oder neuer): `AppleIntelligenceAnalyzer` gibt das Foto mit den Treffern des Essens-Modells als Hinweis an Apples Sprachmodell. `OnDeviceAnalysis` nimmt die Nährwerte aus der eingebauten Liste (`FoodMatcher`) und prüft Mengen. Nur im Bau mit Xcode 27 (Schalter `IOS27_SDK`).
+3. **Eingebettetes Essens-Modell** (alle iPhones): CLIP ViT-B/16 (OpenAI, MIT-Lizenz) als Core ML, Gewichte 8 bit (`FoodModel`). Für jedes Lebensmittel der Liste liegen vorab berechnete Text-Merkmale bereit (`food_labels.json`, englische Beschreibungen in `tools/foodmodel/prompts.py`). `ClipFoodClassifier` vergleicht ganzes Foto, Teller-Ausschnitt und vier Teilstücke: Hauptgericht plus bis zu zwei Beilagen. Ist die Erkennung unsicher, öffnet sich statt automatischem Speichern die Prüfansicht mit Vorschlägen.
+4. **Nur wenn das Modell fehlt**: Apples allgemeine Bilderkennung (`VNClassifyImageRequest`) mit `OfflineEstimator`.
+
+Das Modell wird bei jedem Bau erzeugt (`tools/foodmodel/build.sh`, etwa 2 Minuten): PyTorch-Gewichte laden, nach Core ML umwandeln, Text-Merkmale berechnen. Neue Lebensmittel in `FoodCatalog` brauchen eine englische Beschreibung in `prompts.py` (sonst wird der deutsche Name genommen, mit Warnung im Bau).
 
 Freiwillig lässt sich unter Profil > Foto-Analyse „Zusätzlich mit Claude“ wählen (eigener API-Schlüssel). Dann gehen Fotos an die Claude-API, und offline geschätzte Mahlzeiten werden später automatisch genauer geschätzt.
 
-Gebaut wird mit Xcode 27 (`runs-on: xcode-27`), FoundationModels ist schwach gelinkt.
+Gebaut wird auf `macos-26`; ist Xcode 27 installiert, mit Apple Intelligence. FoundationModels ist schwach gelinkt.
 
 Für einen App-Store-Start gehört der Schlüssel nicht in die App, sondern auf einen kleinen eigenen Server, der die Anfragen weiterreicht (siehe Konzept).
 

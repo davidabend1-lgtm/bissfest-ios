@@ -10,6 +10,7 @@ struct AnalysisSettingsView: View {
     @State private var keyProblem: String?
     @State private var autoSave = CaptureSettings.autoSave
     private let aiStatus = AppleIntelligenceAnalyzer.status
+    @State private var learned = 0
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -39,10 +40,24 @@ struct AnalysisSettingsView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     SectionLabel("Auf dem iPhone")
                     Card {
-                        Label(aiStatus.label,
-                              systemImage: aiStatus == .available ? "checkmark.seal.fill" : "info.circle")
-                            .font(Theme.subhead)
-                            .foregroundStyle(aiStatus == .available ? Theme.accent : Theme.textSecondary)
+                        VStack(alignment: .leading, spacing: Theme.Space.m) {
+                            Label(FoodModel.isBundled
+                                  ? "Essens-Erkennung ist eingebaut und läuft ohne Internet."
+                                  : "Essens-Erkennung fehlt in dieser Version: nur grobe Bilderkennung.",
+                                  systemImage: FoodModel.isBundled ? "checkmark.seal.fill" : "exclamationmark.triangle")
+                                .font(Theme.subhead)
+                                .foregroundStyle(FoodModel.isBundled ? Theme.accent : Theme.warning)
+                            Label(learned == 0
+                                  ? "Korrigierst du eine Erkennung, merkt sich VYORA das für ähnliche Fotos."
+                                  : "Aus deinen Mahlzeiten gelernt: \(learned) Fotos. Ähnliche Fotos erkennt VYORA wieder.",
+                                  systemImage: "brain")
+                                .font(Theme.subhead)
+                                .foregroundStyle(Theme.textSecondary)
+                            Label(aiStatus.label,
+                                  systemImage: aiStatus == .available ? "checkmark.seal.fill" : "info.circle")
+                                .font(Theme.subhead)
+                                .foregroundStyle(aiStatus == .available ? Theme.accent : Theme.textSecondary)
+                        }
                     }
                 }
 
@@ -75,7 +90,7 @@ struct AnalysisSettingsView: View {
                             }
                         }
                     }
-                    Text("„Nur auf dem iPhone“ schickt nie ein Foto ins Internet. Apple Intelligence sieht das Foto, erkennt die Bestandteile und schätzt das Gewicht, die Nährwerte kommen aus der eingebauten Liste. Ohne Apple Intelligence erkennt Apples Bilderkennung das Essen gröber. Mit Claude geht das Foto mit deinem eigenen Schlüssel an Anthropic, das ist am genauesten.")
+                    Text("„Nur auf dem iPhone“ schickt nie ein Foto ins Internet. Ein eingebautes Essens-Modell erkennt Gerichte und Beilagen aus der Liste, die Nährwerte kommen aus der eingebauten Liste, und VYORA lernt aus deinen Korrekturen. Auf iPhones mit Apple Intelligence schätzt zusätzlich Apples Sprachmodell Bestandteile und Gewicht. Mit Claude geht das Foto mit deinem eigenen Schlüssel an Anthropic, das ist am genauesten.")
                         .font(Theme.footnote)
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -139,6 +154,7 @@ struct AnalysisSettingsView: View {
             .padding(Theme.Space.l)
         }
         .vyoraScreen()
+        .onAppear { learned = PersonalFoodStore.shared.count }
         .navigationTitle("Foto-Analyse")
         .navigationBarTitleDisplayMode(.inline)
     }

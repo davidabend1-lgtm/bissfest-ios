@@ -112,7 +112,7 @@ struct MealEditorContent: View {
             Label("Nicht richtig erkannt?", systemImage: "questionmark.circle")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.warning)
-            Text("Die Bilderkennung auf dem iPhone ist grob. Tippe an, was auf dem Foto ist.")
+            Text("Tippe an, was auf dem Foto ist. VYORA merkt sich das für ähnliche Fotos.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
             FlowLayout(spacing: 8) {
