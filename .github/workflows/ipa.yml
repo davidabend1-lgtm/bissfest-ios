@@ -40,6 +40,17 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Essensmodell laden
+        run: |
+          # Fertiges Modell aus dem Release "food-model-v1", nur mit passender Prüfsumme.
+          EXPECTED=$(cut -d' ' -f1 tools/foodmodel/FoodModel.sha256)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/FoodModel.zip" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/food-model-v1/FoodModel.zip"
+          echo "$EXPECTED  $RUNNER_TEMP/FoodModel.zip" | shasum -a 256 -c -
+          mkdir -p App/Resources/FoodModel
+          unzip -q "$RUNNER_TEMP/FoodModel.zip" -d App/Resources/FoodModel
+          ls -la App/Resources/FoodModel
+
       - name: Projekt erzeugen
         run: |
           brew install xcodegen
@@ -73,6 +84,9 @@ jobs:
             if [ -e "$APP/Frameworks/$REL" ]; then echo "OK      $REL"; else echo "::error::Fehlt in der App: Frameworks/$REL"; MISSING=1; fi
           done
           test $MISSING -eq 0
+          # Ohne Essens-Erkennung wäre die Testversion deutlich schlechter: dann lieber gar keine.
+          test -d "$APP/FoodCLIP.mlmodelc" || { echo "::error::Essensmodell fehlt in der App"; exit 1; }
+          test -f "$APP/food_labels.json" || { echo "::error::food_labels.json fehlt in der App"; exit 1; }
           (cd "$RUNNER_TEMP/ipa" && zip -qry VYORA.ipa Payload)
           mkdir -p out
           mv "$RUNNER_TEMP/ipa/VYORA.ipa" out/VYORA.ipa

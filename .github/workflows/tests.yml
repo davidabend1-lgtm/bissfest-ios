@@ -48,6 +48,17 @@ jobs:
           echo "Verwende $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+      - name: Essensmodell laden
+        run: |
+          # Fertiges Modell aus dem Release "food-model-v1", nur mit passender Prüfsumme.
+          EXPECTED=$(cut -d' ' -f1 tools/foodmodel/FoodModel.sha256)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/FoodModel.zip" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/food-model-v1/FoodModel.zip"
+          echo "$EXPECTED  $RUNNER_TEMP/FoodModel.zip" | shasum -a 256 -c -
+          mkdir -p App/Resources/FoodModel
+          unzip -q "$RUNNER_TEMP/FoodModel.zip" -d App/Resources/FoodModel
+          ls -la App/Resources/FoodModel
+
       - name: Projekt erzeugen
         run: |
           brew install xcodegen
@@ -73,6 +84,10 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
+          APP=build/Build/Products/Debug-iphonesimulator/VYORA.app
+          test -d "$APP/FoodCLIP.mlmodelc" || { echo "::error::Essensmodell fehlt in der App"; exit 1; }
+          test -f "$APP/food_labels.json" || { echo "::error::food_labels.json fehlt in der App"; exit 1; }
+          du -sh "$APP/FoodCLIP.mlmodelc"
       # Bildschirmfotos kosten viele Mac-Minuten: nur mit dem Label "bildschirmfotos" am PR.
       - name: Bildschirmfotos im Simulator
         if: contains(github.event.pull_request.labels.*.name, 'bildschirmfotos')
