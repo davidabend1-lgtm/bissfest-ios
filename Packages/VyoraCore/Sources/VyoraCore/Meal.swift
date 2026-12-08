@@ -65,6 +65,8 @@ public enum ValueSource: String, Codable, CaseIterable, Sendable {
     case database
     /// Aus einem Rezept von VYORA.
     case recipe
+    /// Von der Nährwerttabelle einer Verpackung gelesen (Texterkennung auf dem iPhone).
+    case packaging
 
     public var label: String {
         switch self {
@@ -72,6 +74,7 @@ public enum ValueSource: String, Codable, CaseIterable, Sendable {
         case .onDevice: "Foto · auf dem iPhone geschätzt"
         case .database: "Datenbank"
         case .recipe: "Rezept · Datenbank"
+        case .packaging: "Packung · Nährwerttabelle"
         }
     }
 
