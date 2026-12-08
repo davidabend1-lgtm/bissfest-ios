@@ -26,8 +26,9 @@ concurrency:
 
 jobs:
   ipa:
-    # Xcode 27 (iOS-27-SDK) für Apple Intelligence mit Fotos. Nur auf Apple-Silicon-Runnern.
-    runs-on: xcode-27
+    # Apple-Silicon-Mac mit macOS 26 (die Xcode-27-Rechner sind oft lange belegt). Ist Xcode 27
+    # installiert, wird damit gebaut und Apple Intelligence mit Fotos eingeschaltet (IOS27_SDK).
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +40,12 @@ jobs:
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          if [ "$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')" -ge 27 ]; then
+            echo "SWIFT_FLAGS=IOS27_SDK" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Kein Xcode 27: Apple Intelligence mit Fotos ist in diesem Bau aus."
+            echo "SWIFT_FLAGS=" >> "$GITHUB_ENV"
+          fi
 
       - name: Essensmodell laden
         run: |
@@ -67,6 +74,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="\$(inherited) $SWIFT_FLAGS" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
 
       - name: .ipa packen
