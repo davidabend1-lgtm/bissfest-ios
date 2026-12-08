@@ -116,12 +116,30 @@ final class AppStore {
         }
     }
 
+    /// Mahlzeiten als Tabelle (CSV, deutsches Format) für Excel, Numbers oder Google Tabellen.
+    func exportCSVFile() -> URL? {
+        let data = Data(CSVExport.meals(meals).utf8)
+        // Mit BOM, damit Excel Umlaute richtig liest.
+        let bom = Data([0xEF, 0xBB, 0xBF])
+        do {
+            try (bom + data).write(to: Self.csvURL, options: [.atomic, .completeFileProtection])
+            return Self.csvURL
+        } catch {
+            return nil
+        }
+    }
+
     private static var exportURL: URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Export.json")
     }
 
+    private static var csvURL: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Mahlzeiten.csv")
+    }
+
     static func removeExportFile() {
         try? FileManager.default.removeItem(at: exportURL)
+        try? FileManager.default.removeItem(at: csvURL)
     }
 
     func setProfile(_ newValue: Profile?) {

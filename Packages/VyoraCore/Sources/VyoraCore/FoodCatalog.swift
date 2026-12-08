@@ -1,6 +1,6 @@
 import Foundation
 
-/// Kleine eingebaute Liste häufiger Lebensmittel (Richtwerte je 100 g, gerundet nach üblichen
+/// Eingebaute Liste häufiger Lebensmittel (Richtwerte je 100 g, gerundet nach üblichen
 /// Nährwerttabellen). Für schnelles Nachtragen ohne Foto und ohne Internet.
 public struct CatalogFood: Equatable, Identifiable, Sendable {
     public var id: String { name }
@@ -147,6 +147,52 @@ public enum FoodCatalog {
         f("Proteinshake", "🥤", 70, 10, 4, 1.5, 0, 300, "1 Shaker"),
         f("Ketchup", "🍅", 110, 1.2, 25, 0.2, 0.5, 20, "1 EL"),
         f("Mayonnaise", "🫙", 680, 1.1, 1.5, 75, 0, 20, "1 EL"),
+        // Erweiterung Dezember 2026: mehr Alltag, Beilagen und Saisonales.
+        f("Hüttenkäse", "🥛", 98, 12.5, 2.6, 4.3, 0, 200, "1 Becher"),
+        f("Parmesan", "🧀", 400, 32, 0, 29, 0, 10, "1 EL gerieben"),
+        f("Camembert", "🧀", 300, 20, 0.1, 24, 0, 40, "1 Stück"),
+        f("Schlagsahne", "🥛", 290, 2.4, 3.2, 30, 0, 30, "2 EL"),
+        f("Schmand", "🥛", 240, 2.8, 3.5, 24, 0, 30, "2 EL"),
+        f("Hafermilch", "🥛", 45, 1.0, 6.5, 1.5, 0.8, 200, "1 Glas"),
+        f("Kakao", "☕️", 70, 3.5, 9, 1.8, 0.5, 250, "1 Tasse"),
+        f("Mineralwasser", "💧", 0, 0, 0, 0, 0, 500, "1 Flasche"),
+        f("Glühwein", "🍷", 95, 0, 10, 0, 0, 200, "1 Becher"),
+        f("Quinoa, gekocht", "🍚", 120, 4.4, 21, 1.9, 2.8, 150, "1 Portion"),
+        f("Couscous, gekocht", "🍚", 112, 3.8, 23, 0.2, 1.4, 150, "1 Portion"),
+        f("Süßkartoffel, gebacken", "🍠", 90, 2, 20, 0.1, 3.3, 200, "1 Stück"),
+        f("Gnocchi", "🥔", 150, 4, 32, 0.5, 1.5, 200, "1 Portion"),
+        f("Kartoffelknödel", "🥔", 110, 2.5, 23, 0.5, 1.5, 150, "1 Knödel"),
+        f("Milchreis", "🍚", 115, 3.3, 19, 2.8, 0.3, 250, "1 Schale"),
+        f("Maultaschen", "🥟", 190, 9, 22, 7, 1.5, 200, "2 Stück"),
+        f("Ravioli", "🥟", 170, 7, 25, 4.5, 1.5, 250, "1 Teller"),
+        f("Gebratene Nudeln", "🍜", 170, 7, 24, 5.5, 1.5, 350, "1 Teller"),
+        f("Ramen", "🍜", 70, 3.5, 9, 2, 0.5, 500, "1 Schale"),
+        f("Bowl mit Reis und Gemüse", "🥗", 140, 8, 16, 5, 3, 400, "1 Schale"),
+        f("Gyros", "🥙", 200, 20, 3, 12, 0.5, 200, "1 Portion"),
+        f("Quiche", "🥧", 270, 9, 18, 18, 1, 150, "1 Stück"),
+        f("Flammkuchen", "🍕", 230, 7, 25, 11, 1.5, 300, "1 Stück"),
+        f("Ofengemüse", "🥕", 70, 1.8, 7, 3.8, 2.5, 250, "1 Portion"),
+        f("Pesto", "🌿", 500, 5, 5, 50, 1.5, 20, "1 EL"),
+        f("Oliven", "🫒", 145, 1, 4, 15, 3.3, 30, "1 Handvoll"),
+        f("Zwiebel", "🧅", 40, 1.2, 8, 0.3, 1.8, 50, "½ Zwiebel"),
+        f("Kürbis, gegart", "🎃", 30, 1.1, 6, 0.1, 2, 200, "1 Portion"),
+        f("Pflaumen", "🫐", 47, 0.6, 10, 0.2, 1.6, 100, "3 Stück"),
+        f("Aprikose", "🍑", 43, 0.9, 8.5, 0.1, 1.5, 100, "2 Stück"),
+        f("Granatapfel", "🍎", 75, 1.7, 14.5, 0.6, 4, 100, "½ Frucht"),
+        f("Datteln, getrocknet", "🌴", 280, 2, 65, 0.5, 8, 30, "3 Stück"),
+        f("Rosinen", "🍇", 300, 2.5, 68, 0.5, 5, 30, "1 Handvoll"),
+        f("Chiasamen", "🌱", 490, 17, 8, 31, 34, 15, "1 EL"),
+        f("Proteinriegel", "🍫", 350, 30, 30, 10, 5, 50, "1 Riegel"),
+        f("Vollkornbrötchen", "🥖", 240, 9, 42, 3, 6, 60, "1 Stück"),
+        f("Knäckebrot", "🍘", 330, 10, 60, 1.5, 15, 10, "1 Scheibe"),
+        f("Reiswaffel", "🍘", 385, 8, 80, 2.8, 4, 8, "1 Stück"),
+        f("Bagel", "🥯", 260, 10, 50, 1.5, 2.5, 90, "1 Stück"),
+        f("Leberwurst", "🥪", 300, 13, 1, 27, 0, 20, "1 Portion"),
+        f("Käsekuchen", "🍰", 240, 8, 24, 13, 0.3, 120, "1 Stück"),
+        f("Apfelstrudel", "🥧", 230, 3, 32, 10, 1.5, 150, "1 Stück"),
+        f("Tiramisu", "🍰", 280, 5, 28, 16, 0.5, 120, "1 Portion"),
+        f("Lebkuchen", "🍪", 380, 6, 70, 8, 3, 50, "1 Stück"),
+        f("Christstollen", "🍞", 390, 6, 55, 16, 2.5, 80, "1 Scheibe"),
     ]
 
     /// Suche ohne Groß-/Kleinschreibung und Akzente ("bror" findet "Brötchen" nicht, "brot" schon).

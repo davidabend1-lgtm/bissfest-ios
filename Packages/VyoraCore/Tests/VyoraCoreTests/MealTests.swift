@@ -63,7 +63,7 @@ final class MealTests: XCTestCase {
         XCTAssertTrue(FoodCatalog.search("BROTCHEN").contains { $0.name == "Brötchen, Weizen" })
         XCTAssertEqual(FoodCatalog.search("").count, FoodCatalog.all.count)
         // Plausibilität: Energie aus Makros ±15 % (Alkohol ausgenommen).
-        for food in FoodCatalog.all where !["Bier", "Wein, trocken"].contains(food.name) {
+        for food in FoodCatalog.all where !["Bier", "Wein, trocken", "Glühwein"].contains(food.name) {
             let p = food.per100g
             let calc = p.protein * 4 + p.carbs * 4 + p.fat * 9 + p.fiber * 2
             XCTAssertEqual(calc, p.kcal, accuracy: max(12, p.kcal * 0.15), food.name)

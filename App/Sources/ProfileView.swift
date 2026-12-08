@@ -7,6 +7,7 @@ struct ProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
     @State private var exportURL: URL?
+    @State private var csvURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -57,6 +58,16 @@ struct ProfileSheet: View {
                             } else {
                                 Button { exportURL = store.exportFile() } label: {
                                     row("Daten exportieren", detail: "JSON")
+                                }
+                            }
+                            Divider().overlay(Theme.divider)
+                            if let csvURL {
+                                ShareLink(item: csvURL) {
+                                    row("Tabelle teilen", detail: "VYORA-Mahlzeiten.csv")
+                                }
+                            } else {
+                                Button { csvURL = store.exportCSVFile() } label: {
+                                    row("Mahlzeiten als Tabelle", detail: "CSV")
                                 }
                             }
                             Divider().overlay(Theme.divider)

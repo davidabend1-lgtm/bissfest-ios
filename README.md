@@ -11,7 +11,7 @@ Grundsätze (aus dem VYORA-Handoff):
 - **Gewicht aus dem Foto**: Claude schätzt je Bestandteil Gramm plus Spanne, mit Größenvergleich (Teller, Besteck, Hand), Fläche × Höhe, Stückzahl × Stückgewicht und lesbaren Packungsangaben. Ohne Internet nimmt VYORA die eigenen üblichen Portionen der Person (Median der letzten bestätigten Mengen), sonst die Standardportion.
 - **Ruhig statt laut**: keine Streaks, keine Schuld- oder Schamsprache, keine medizinischen Versprechen. Kalorien lassen sich ausblenden; unter 18 Jahren gibt es kein Kalorienbudget.
 - **Erklärbar**: Vorgaben, Vorschläge und Einblicke haben jeweils ein „Warum?“.
-- **Privat**: kein Konto, keine Werbung, keine Analyse-Tools. Kamera erst, wenn man scannt. Export als JSON, Löschen mit einem Tipp.
+- **Privat**: kein Konto, keine Werbung, keine Analyse-Tools. Kamera erst, wenn man scannt. Export als JSON oder als Tabelle (CSV), Löschen mit einem Tipp.
 
 ## Bereiche
 
@@ -60,7 +60,7 @@ Den API-Schlüssel trägt man in der App ein (Profil > Foto-Analyse); er liegt i
 Standard ist „Nur auf dem iPhone“: Kein Foto verlässt das Gerät.
 
 1. **Apple Intelligence** (iOS 27, iPhone 15 Pro oder neuer): `AppleIntelligenceAnalyzer` gibt das Foto mit den Begriffen der Bilderkennung als Hinweis an Apples Sprachmodell auf dem Gerät (Foundation Models, `Attachment`, geführte Ausgabe `@Generable`). Es nennt Bestandteile mit Gewicht. `OnDeviceAnalysis` (Rechenkern) nimmt die Nährwerte je 100 g aus der eingebauten Liste, wo `FoodMatcher` den Namen zuordnen kann (deutsche Zusammensetzungen wie „Rinderhack“ → „hack“), begrenzt Mengen auf ¼ bis 4 Portionen, mischt persönliche Portionen ein und prüft unbekannte Nährwerte (Energie gegen Makros).
-2. **Rückfall Bilderkennung** (alle iPhones): `VNClassifyImageRequest` auf dem ganzen Foto und dem auffälligsten Ausschnitt (meist der Teller). `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 120 Lebensmittel und Gerichte) mit persönlicher oder üblicher Portion zu, mit weiter Spanne.
+2. **Rückfall Bilderkennung** (alle iPhones): `VNClassifyImageRequest` auf dem ganzen Foto und dem auffälligsten Ausschnitt (meist der Teller). `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 165 Lebensmittel und Gerichte) mit persönlicher oder üblicher Portion zu, mit weiter Spanne.
 
 Freiwillig lässt sich unter Profil > Foto-Analyse „Zusätzlich mit Claude“ wählen (eigener API-Schlüssel). Dann gehen Fotos an die Claude-API, und offline geschätzte Mahlzeiten werden später automatisch genauer geschätzt.
 
