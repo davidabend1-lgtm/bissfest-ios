@@ -32,12 +32,14 @@ jobs:
           persist-credentials: false
       - name: Python einrichten
         run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
+          # Eigenes Python 3.11: dazu passen die festgelegten Versionen von PyTorch und coremltools.
+          python3 -m pip install -q --user uv
+          python3 -m uv venv -q -p 3.11 "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
-          pip install -q --upgrade pip
           # PyTorch ohne Grafikkarten-Teile (viel kleiner).
-          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchvision==0.20.1
-          pip install -q -r tools/foodmodel/requirements.txt
+          python3 -m uv pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchvision==0.20.1
+          python3 -m uv pip install -q -r tools/foodmodel/requirements.txt
+          python --version
       - name: Modell bauen
         run: |
           source "$RUNNER_TEMP/venv/bin/activate"
