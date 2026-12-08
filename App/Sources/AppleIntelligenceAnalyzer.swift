@@ -10,7 +10,8 @@ import FoundationModels
 /// kommen wo möglich aus der eingebauten Liste (`OnDeviceAnalysis`).
 ///
 /// Voraussetzungen: iOS 27, ein iPhone mit Apple Intelligence (iPhone 15 Pro oder neuer)
-/// und Apple Intelligence eingeschaltet. Sonst übernimmt die Bilderkennung (`OfflineAnalyzer`).
+/// und Apple Intelligence eingeschaltet. Sonst übernimmt das Essens-Modell (`FoodModel`).
+/// Gebaut wird der Teil nur mit dem iOS-27-SDK (Xcode 27, Schalter IOS27_SDK aus dem Bau-Workflow).
 enum AppleIntelligenceAnalyzer {
     enum Status: Equatable {
         case available
@@ -31,7 +32,7 @@ enum AppleIntelligenceAnalyzer {
     }
 
     static var status: Status {
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && IOS27_SDK
         if #available(iOS 27.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
@@ -50,7 +51,7 @@ enum AppleIntelligenceAnalyzer {
 
     /// Lädt das Modell vorab, damit die erste Analyse schneller startet.
     static func prewarm() {
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && IOS27_SDK
         if #available(iOS 27.0, *), status == .available {
             LanguageModelSession(instructions: OnDeviceAnalysis.instructions).prewarm()
         }
@@ -61,7 +62,7 @@ enum AppleIntelligenceAnalyzer {
     static func analyze(_ image: UIImage, visionLabels: [OfflineEstimator.Label], hint: String?,
                         typicalPortions: [String: Double]) async -> FoodAnalysis? {
         guard !DemoData.isActive, status == .available else { return nil }
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && IOS27_SDK
         if #available(iOS 27.0, *) {
             // Aufrecht und verkleinert: Das Modell skaliert selbst, aber so bleibt der Speicher klein.
             guard let cgImage = image.resized(maxSide: 1024).cgImage else { return nil }
@@ -93,7 +94,7 @@ enum AppleIntelligenceAnalyzer {
     }
 }
 
-#if canImport(FoundationModels)
+#if canImport(FoundationModels) && IOS27_SDK
 @available(iOS 26.0, *)
 @Generable
 struct GeneratedMeal {

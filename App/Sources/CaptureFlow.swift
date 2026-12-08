@@ -35,6 +35,8 @@ struct CaptureFlow: View {
     @State private var photoTaken: Date?
     /// Automatisch speichern nur nach der ersten Analyse, nie nach „Neu schätzen“.
     @State private var autoSaveChecked = false
+    /// Merkmale des Fotos aus dem Essens-Modell: damit lernt VYORA aus der gespeicherten Mahlzeit.
+    @State private var embedding: [Float]?
 
     var body: some View {
         Group {
@@ -111,7 +113,8 @@ struct CaptureFlow: View {
             }
         }
         .onAppear {
-            // Modell schon laden, während die Kamera offen ist: die Analyse startet dann schneller.
+            // Modelle schon laden, während die Kamera offen ist: die Analyse startet dann schneller.
+            FoodModel.shared.prewarm()
             AppleIntelligenceAnalyzer.prewarm()
             switch request.source {
             case .library: showLibrary = true
@@ -193,15 +196,26 @@ struct CaptureFlow: View {
         }
     }
 
-    /// Analyse ganz auf dem iPhone: zuerst Apple Intelligence (sieht das Foto, schätzt Bestandteile
-    /// und Gewicht), sonst die Bilderkennung mit der eingebauten Liste. Nichts geht ins Internet.
+    /// Analyse ganz auf dem iPhone, nichts geht ins Internet. Reihenfolge:
+    /// 1. Sieht das Foto einer früheren, bestätigten Mahlzeit sehr ähnlich: deren Bestandteile und Mengen.
+    /// 2. Apple Intelligence (iOS 27, iPhone 15 Pro oder neuer), mit den Treffern des Essens-Modells als Hinweis.
+    /// 3. Eingebettetes Essens-Modell (CLIP) mit der eingebauten Liste.
+    /// 4. Nur falls das Modell fehlt: Apples allgemeine Bilderkennung.
     @MainActor
     private func analyzeOnDevice(_ image: UIImage, pending: Bool) async {
-        let labels = await OfflineAnalyzer.labels(for: image)
         let portions = PortionMemory.typicalGrams(from: store.meals)
-        let fallback = OfflineEstimator.estimate(labels: labels, typicalPortions: portions)
+        let modelResult = await Task.detached(priority: .userInitiated) { FoodModel.shared.features(for: image) }.value
+        embedding = modelResult?.0.combined
+
+        if let embedding, let match = PersonalFoodStore.shared.memory.bestMatch(for: embedding) {
+            applyOffline(PersonalFoodMemory.estimate(from: match), pending: pending, method: .personal(match.example.date))
+            return
+        }
+
+        let visionLabels = modelResult == nil ? await OfflineAnalyzer.labels(for: image) : []
+        let hints = modelResult.map { ClipFoodClassifier.hints($0.0, labels: $0.1) } ?? visionLabels
         let trimmedHint = hint.trimmingCharacters(in: .whitespacesAndNewlines)
-        if var result = await AppleIntelligenceAnalyzer.analyze(image, visionLabels: labels,
+        if var result = await AppleIntelligenceAnalyzer.analyze(image, visionLabels: hints,
                                                                 hint: trimmedHint.isEmpty ? nil : trimmedHint,
                                                                 typicalPortions: portions),
            result.isFood {
@@ -211,24 +225,40 @@ struct CaptureFlow: View {
             apply(result, photoFile: draft?.photoFile, source: .onDevice, pending: pending)
             return
         }
-        applyOffline(fallback, pending: pending)
+
+        if let modelResult {
+            applyOffline(ClipFoodClassifier.estimate(modelResult.0, labels: modelResult.1, typicalPortions: portions),
+                         pending: pending, method: .model)
+        } else {
+            applyOffline(OfflineEstimator.estimate(labels: visionLabels, typicalPortions: portions),
+                         pending: pending, method: .vision)
+        }
     }
 
-    /// Grobe Schätzung auf dem iPhone (Vision + eingebaute Liste).
+    enum OfflineMethod {
+        case personal(Date)
+        case model
+        case vision
+    }
+
+    /// Schätzung auf dem iPhone übernehmen (früheres Foto, Essens-Modell oder Bilderkennung).
     @MainActor
-    private func applyOffline(_ result: OfflineEstimator.Result, pending: Bool) {
+    private func applyOffline(_ result: OfflineEstimator.Result, pending: Bool, method: OfflineMethod) {
         analysis = nil
         alternatives = result.alternatives
         var note: String
-        if pending {
-            note = "Ohne Internet grob auf dem iPhone geschätzt. Sobald du online bist, schätzt VYORA das Foto automatisch genauer."
-        } else {
+        switch method {
+        case .personal(let date):
+            note = "Sieht aus wie deine Mahlzeit vom \(date.formatted(.dateTime.day().month(.abbreviated))): gleiche Bestandteile und Mengen."
+        case .model:
+            note = "Auf dem iPhone erkannt. Falsch? Tippe an, was es ist, oder ändere die Bestandteile: VYORA merkt sich deine Korrektur für das nächste Foto."
+        case .vision:
             note = "Auf dem iPhone grob geschätzt (Bilderkennung). Bitte Bestandteile und Mengen prüfen."
-            if AppleIntelligenceAnalyzer.status != .available {
-                note += " Genauer wird es mit Apple Intelligence (iOS 27, iPhone 15 Pro oder neuer)."
-            }
         }
-        if result.usesPersonalPortions {
+        if pending {
+            note += " Sobald du online bist, schätzt VYORA das Foto zusätzlich mit Claude."
+        }
+        if case .personal = method {} else if result.usesPersonalPortions {
             note += " Mengen nach deinen bisherigen Portionen."
         }
         if result.items.isEmpty {
@@ -258,6 +288,8 @@ struct CaptureFlow: View {
         autoSaveChecked = true
         guard CaptureSettings.autoSave, request.source != .demo, var meal = draft,
               AutoCapture.decide(meal) == .save else { return }
+        // Ist sich die Erkennung auf dem iPhone unsicher, lieber kurz prüfen lassen als Falsches speichern.
+        if let first = meal.items.first, first.source == .onDevice, first.confidence == .low { return }
         if let analysis, !analysis.questionText.isEmpty {
             let question = "Ohne Rückfrage gespeichert („\(analysis.questionText)“). Bei Bedarf über „Ändern“ anpassen."
             meal.note = [meal.note, question].compactMap { $0 }.joined(separator: " ")
@@ -272,6 +304,10 @@ struct CaptureFlow: View {
             meal.photoFile = PhotoStore.save(image)
         }
         store.upsert(meal)
+        if let embedding {
+            // Bestätigt ist nur, was die Person gesehen hat (nicht automatisch gespeichert).
+            PersonalFoodStore.shared.remember(meal, embedding: embedding, confirmed: !automatically)
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         onSaved(meal, automatically)
         dismiss()

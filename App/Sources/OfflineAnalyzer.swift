@@ -40,17 +40,24 @@ enum OfflineAnalyzer {
         }.value
     }
 
-    /// Ausschnitt um den auffälligsten Bereich, wenn er deutlich kleiner als das ganze Foto ist.
-    private static func salientCrop(_ cgImage: CGImage) -> CGImage? {
+    /// Auffälligster Bereich (meist der Teller) in Vision-Koordinaten (0...1, Ursprung unten links),
+    /// wenn er deutlich kleiner als das ganze Foto ist.
+    static func salientBox(_ cgImage: CGImage) -> CGRect? {
         let request = VNGenerateAttentionBasedSaliencyImageRequest()
         guard (try? VNImageRequestHandler(cgImage: cgImage).perform([request])) != nil,
               let box = request.results?.first?.salientObjects?.first?.boundingBox,
               box.width * box.height < 0.7, box.width * box.height > 0.05 else { return nil }
+        // 10 % Rand dazu.
+        return box.insetBy(dx: -box.width * 0.1, dy: -box.height * 0.1)
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    /// Ausschnitt um den auffälligsten Bereich als eigenes Bild.
+    private static func salientCrop(_ cgImage: CGImage) -> CGImage? {
+        guard let box = salientBox(cgImage) else { return nil }
         let width = CGFloat(cgImage.width), height = CGFloat(cgImage.height)
-        // Vision misst von unten links, CGImage von oben links. 10 % Rand dazu.
-        var rect = CGRect(x: box.minX * width, y: (1 - box.maxY) * height, width: box.width * width, height: box.height * height)
-        rect = rect.insetBy(dx: -rect.width * 0.1, dy: -rect.height * 0.1)
-            .intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        // Vision misst von unten links, CGImage von oben links.
+        let rect = CGRect(x: box.minX * width, y: (1 - box.maxY) * height, width: box.width * width, height: box.height * height)
         return cgImage.cropping(to: rect.integral)
     }
 }
