@@ -10,6 +10,8 @@ final class AppStore {
     private(set) var profile: Profile?
     private(set) var meals: [Meal] = []
     private(set) var plans: [PlannedMeal] = []
+    /// Per Packung erfasste Produkte (Barcode → Nährwerte), nur auf dem Gerät.
+    private(set) var products: [String: SavedProduct] = [:]
     /// Ausgeblendete Einblicke (IDs) und aktivierte Kategorien.
     private(set) var dismissedInsights: Set<String> = []
     private(set) var insightCategories: Set<InsightCategory> = Set(InsightCategory.allCases.filter(\.enabledByDefault))
@@ -80,6 +82,18 @@ final class AppStore {
         upsert(Meal(date: date, title: recipe.title, type: type, items: recipe.items(servings: servings)))
     }
 
+    // MARK: Packungen
+
+    func product(barcode: String) -> SavedProduct? {
+        products[barcode]
+    }
+
+    func remember(_ product: SavedProduct) {
+        guard SavedProduct.isValidBarcode(product.barcode) else { return }
+        products[product.barcode] = product
+        save()
+    }
+
     // MARK: Einblicke
 
     func dismissInsight(_ id: String) {
@@ -105,7 +119,8 @@ final class AppStore {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         let snapshot = Snapshot(profile: profile, meals: meals, plans: plans,
-                                dismissedInsights: dismissedInsights, insightCategories: insightCategories)
+                                dismissedInsights: dismissedInsights, insightCategories: insightCategories,
+                                products: Array(products.values))
         guard let data = try? encoder.encode(snapshot) else { return nil }
         let url = Self.exportURL
         do {
@@ -116,12 +131,30 @@ final class AppStore {
         }
     }
 
+    /// Mahlzeiten als Tabelle (CSV, deutsches Format) für Excel, Numbers oder Google Tabellen.
+    func exportCSVFile() -> URL? {
+        let data = Data(CSVExport.meals(meals).utf8)
+        // Mit BOM, damit Excel Umlaute richtig liest.
+        let bom = Data([0xEF, 0xBB, 0xBF])
+        do {
+            try (bom + data).write(to: Self.csvURL, options: [.atomic, .completeFileProtection])
+            return Self.csvURL
+        } catch {
+            return nil
+        }
+    }
+
     private static var exportURL: URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Export.json")
     }
 
+    private static var csvURL: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("VYORA-Mahlzeiten.csv")
+    }
+
     static func removeExportFile() {
         try? FileManager.default.removeItem(at: exportURL)
+        try? FileManager.default.removeItem(at: csvURL)
     }
 
     func setProfile(_ newValue: Profile?) {
@@ -153,6 +186,7 @@ final class AppStore {
         for meal in meals { delete(meal) }
         PersonalFoodStore.shared.removeAll()
         plans = []
+        products = [:]
         dismissedInsights = []
         insightCategories = Set(InsightCategory.allCases.filter(\.enabledByDefault))
         // Auch Fotos ohne Mahlzeit (z. B. nach Abbrüchen) entfernen.
@@ -223,6 +257,7 @@ final class AppStore {
         var plans: [PlannedMeal]?
         var dismissedInsights: Set<String>?
         var insightCategories: Set<InsightCategory>?
+        var products: [SavedProduct]?
     }
 
     private static var fileURL: URL {
@@ -248,12 +283,14 @@ final class AppStore {
         plans = (snapshot.plans ?? []).filter { $0.day >= cutoff }
         dismissedInsights = snapshot.dismissedInsights ?? []
         if let categories = snapshot.insightCategories { insightCategories = categories }
+        for product in snapshot.products ?? [] { products[product.barcode] = product }
     }
 
     private func save() {
         guard !isDemo else { return }
         let snapshot = Snapshot(profile: profile, meals: meals, plans: plans,
-                                dismissedInsights: dismissedInsights, insightCategories: insightCategories)
+                                dismissedInsights: dismissedInsights, insightCategories: insightCategories,
+                                products: Array(products.values))
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         // Verschlüsselt bis zum ersten Entsperren nach dem Start. So kann VYORA auch speichern,
         // wenn das iPhone während einer Nachschätzung gesperrt wird.

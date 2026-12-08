@@ -35,6 +35,20 @@ final class FoodMatcherTests: XCTestCase {
             ("Weißbier", "Bier"),
             ("Vanilleeis", "Eis"),
             ("grilled chicken", "Hähnchenbrust, gebraten"),
+            // Erweiterung Dezember 2026
+            ("Klöße", "Kartoffelknödel"),
+            ("Käsekuchen", "Käsekuchen"),
+            ("Lebkuchen", "Lebkuchen"),
+            ("Glühwein", "Glühwein"),
+            ("Saure Sahne", "Schmand"),
+            ("Erdbeeren mit Sahne", "Erdbeeren"),
+            ("Gebratene Nudeln mit Huhn", "Gebratene Nudeln"),
+            ("Poke Bowl", "Bowl mit Reis und Gemüse"),
+            ("Granatapfelkerne", "Granatapfel"),
+            ("Milchreis", "Milchreis"),
+            ("Wassermelone", "Wassermelone"),
+            ("Mineralwasser", "Mineralwasser"),
+            ("Süßkartoffel", "Süßkartoffel, gebacken"),
         ]
         for (input, expected) in cases {
             XCTAssertEqual(FoodMatcher.match(input)?.name, expected, input)

@@ -26,9 +26,11 @@ public enum OfflineEstimator {
         ("eggplant", "Gemüse, gedünstet"), ("pineapple", "Ananas"),
         ("ice_cream", "Eis"), ("gelato", "Eis"), ("sorbet", "Eis"),
         ("lasagna", "Lasagne"), ("bolognese", "Spaghetti Bolognese"),
+        ("ravioli", "Ravioli"), ("gnocchi", "Gnocchi"), ("ramen", "Ramen"),
         ("spaghetti", "Nudeln, gekocht"), ("pasta", "Nudeln, gekocht"), ("noodle", "Nudeln, gekocht"),
         ("macaroni", "Käsespätzle"),
         ("fried_rice", "Gebratener Reis"), ("risotto", "Risotto"), ("sushi", "Sushi"), ("sashimi", "Sushi"),
+        ("quinoa", "Quinoa, gekocht"), ("couscous", "Couscous, gekocht"),
         ("rice", "Reis, gekocht"),
         ("french_fries", "Pommes frites"), ("fries", "Pommes frites"), ("chips", "Chips"),
         ("mashed", "Kartoffelpüree"), ("potato", "Kartoffeln, gekocht"),
@@ -53,21 +55,22 @@ public enum OfflineEstimator {
         ("scrambled", "Rührei"), ("omelet", "Rührei"), ("fried_egg", "Spiegelei"), ("egg", "Ei, gekocht"),
         ("salad", "Salat mit Gemüse"), ("lettuce", "Salat mit Gemüse"),
         ("tomato", "Tomate"), ("carrot", "Karotte"), ("corn", "Mais"), ("mushroom", "Champignons, gebraten"),
-        ("avocado", "Avocado"), ("guacamole", "Avocado"), ("spinach", "Spinat"), ("cucumber", "Gurke"),
+        ("olive", "Oliven"), ("onion", "Zwiebel"), ("pumpkin", "Kürbis, gegart"), ("avocado", "Avocado"), ("guacamole", "Avocado"), ("spinach", "Spinat"), ("cucumber", "Gurke"),
         ("bell_pepper", "Paprika, rot"),
         ("broccoli", "Gemüse, gedünstet"), ("vegetable", "Gemüse, gedünstet"), ("zucchini", "Gemüse, gedünstet"),
         ("cupcake", "Muffin"), ("muffin", "Muffin"), ("donut", "Donut"), ("doughnut", "Donut"),
         ("pancake", "Pfannkuchen"), ("crepe", "Pfannkuchen"), ("waffle", "Waffel"),
-        ("cookie", "Kekse"), ("biscuit", "Kekse"), ("cheesecake", "Torte"), ("tart", "Kuchen"), ("pie", "Kuchen"),
+        ("cookie", "Kekse"), ("biscuit", "Kekse"), ("cheesecake", "Käsekuchen"), ("tiramisu", "Tiramisu"), ("strudel", "Apfelstrudel"), ("quiche", "Quiche"), ("tart", "Kuchen"), ("pie", "Kuchen"),
         ("cake", "Kuchen"), ("brownie", "Kuchen"), ("pudding", "Pudding"), ("custard", "Pudding"),
         ("popcorn", "Popcorn, gesüßt"), ("candy", "Gummibärchen"), ("gummy", "Gummibärchen"),
         ("croissant", "Croissant"), ("pastry", "Croissant"),
-        ("pretzel", "Brezel"), ("toast", "Toastbrot"), ("bagel", "Brötchen, Weizen"), ("baguette", "Brötchen, Weizen"),
+        ("pretzel", "Brezel"), ("toast", "Toastbrot"), ("bagel", "Bagel"), ("baguette", "Brötchen, Weizen"),
         ("bread", "Vollkornbrot"),
         ("oatmeal", "Haferflocken"), ("porridge", "Haferflocken"), ("cereal", "Müsli ohne Zucker"), ("granola", "Müsli ohne Zucker"),
         ("honey", "Honig"), ("jam", "Marmelade"), ("peanut_butter", "Erdnussbutter"),
         ("yogurt", "Joghurt, 3,5 %"), ("mozzarella", "Mozzarella"), ("feta", "Feta"), ("cheese", "Gouda, 45 %"),
         ("tangerine", "Mandarine"), ("mandarin", "Mandarine"), ("clementine", "Mandarine"), ("satsuma", "Mandarine"),
+        ("pomegranate", "Granatapfel"), ("plum", "Pflaumen"), ("apricot", "Aprikose"), ("raisin", "Rosinen"),
         ("grapefruit", "Orange"), ("grape", "Weintrauben"), ("kiwi", "Kiwi"), ("pear", "Birne"), ("mango", "Mango"),
         ("watermelon", "Wassermelone"), ("melon", "Wassermelone"), ("peach", "Pfirsich"), ("nectarine", "Pfirsich"),
         ("cherry", "Kirschen"), ("cherries", "Kirschen"),
@@ -76,7 +79,7 @@ public enum OfflineEstimator {
         ("blueberr", "Beeren, gemischt"), ("raspberr", "Beeren, gemischt"),
         ("nut", "Nüsse, gemischt"), ("almond", "Nüsse, gemischt"), ("peanut", "Nüsse, gemischt"), ("cashew", "Nüsse, gemischt"),
         ("chocolate", "Zartbitterschokolade 70 %"),
-        ("milk", "Milch, 1,5 %"),
+        ("cocoa", "Kakao"), ("milk", "Milch, 1,5 %"),
     ]
 
     /// Begriffe, die auf Essen hindeuten, aber kein Lebensmittel bestimmen.
@@ -153,7 +156,7 @@ public enum OfflineEstimator {
                      gramsMin: (grams * (1 - spread)).rounded(), gramsMax: (grams * (1 + spread)).rounded(),
                      per100g: food.per100g,
                      // Der stärkste Treffer gilt als "Portion geschätzt", alle weiteren als "Bitte prüfen".
-                     confidence: index == 0 ? .medium : .low, source: .onDevice)
+                     confidence: index == 0 ? .medium : .low, source: .onDevice).keepingEstimate()
         }
         let looksLikeFood = !items.isEmpty || looksLikeFruit
             || sorted.contains { l in l.confidence >= minConfidence && genericFood.contains { matches(l.identifier, $0) } }

@@ -12,6 +12,7 @@ struct ScanView: View {
     @State private var showManual = false
     @State private var showRepeat = false
     @State private var showPermissionInfo = false
+    @State private var packageSource: PackageSource?
 
     var body: some View {
         NavigationStack {
@@ -79,6 +80,13 @@ struct ScanView: View {
                             Label("Ohne Foto: Lebensmittel suchen", systemImage: "magnifyingglass")
                         }
                         .buttonStyle(SecondaryButtonStyle())
+                        Button {
+                            let canUseCamera = CameraPicker.isAvailable && cameraStatus != .denied && cameraStatus != .restricted
+                            packageSource = canUseCamera ? .camera : .library
+                        } label: {
+                            Label("Packung: Nährwerttabelle lesen", systemImage: "barcode.viewfinder")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
                         if !store.meals.isEmpty {
                             Button {
                                 showRepeat = true
@@ -103,6 +111,10 @@ struct ScanView: View {
             .sheet(isPresented: $showManual) { ManualAddView() }
             .sheet(isPresented: $showRepeat) { RepeatMealSheet() }
             .sheet(isPresented: $showPermissionInfo) { permissionSheet }
+            .fullScreenCover(item: $packageSource) { source in
+                PackageScanView(source: source)
+                    .onDisappear { cameraStatus = AVCaptureDevice.authorizationStatus(for: .video) }
+            }
             .onAppear { cameraStatus = AVCaptureDevice.authorizationStatus(for: .video) }
         }
     }

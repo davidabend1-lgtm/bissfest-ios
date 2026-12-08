@@ -131,7 +131,7 @@ public struct FoodAnalysis: Codable, Equatable, Sendable {
                 per100g: Per100g(kcal: clamp(i.kcalPer100g, 0, 900), protein: clamp(i.proteinPer100g, 0, 100),
                                  carbs: clamp(i.carbsPer100g, 0, 100), fat: clamp(i.fatPer100g, 0, 100),
                                  fiber: clamp(i.fiberPer100g, 0, 100)),
-                confidence: i.confidence, source: source)
+                confidence: i.confidence, source: source).keepingEstimate()
         }
         return Meal(date: date, title: title, type: type, items: foodItems, photoFile: photoFile,
                     note: note.isEmpty ? nil : note)

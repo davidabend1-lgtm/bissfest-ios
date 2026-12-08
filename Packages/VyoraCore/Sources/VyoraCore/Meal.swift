@@ -65,6 +65,8 @@ public enum ValueSource: String, Codable, CaseIterable, Sendable {
     case database
     /// Aus einem Rezept von VYORA.
     case recipe
+    /// Von der Nährwerttabelle einer Verpackung gelesen (Texterkennung auf dem iPhone).
+    case packaging
 
     public var label: String {
         switch self {
@@ -72,10 +74,25 @@ public enum ValueSource: String, Codable, CaseIterable, Sendable {
         case .onDevice: "Foto · auf dem iPhone geschätzt"
         case .database: "Datenbank"
         case .recipe: "Rezept · Datenbank"
+        case .packaging: "Packung · Nährwerttabelle"
         }
     }
 
     public var isEstimate: Bool { self == .aiPhoto || self == .onDevice }
+}
+
+/// Die ursprüngliche Mengen-Schätzung vom Foto. Bleibt beim Korrigieren erhalten, damit VYORA
+/// zeigen kann, wie gut die Schätzungen im Vergleich zu bestätigten Mengen sind.
+public struct GramEstimate: Codable, Equatable, Sendable {
+    public var grams: Double
+    public var gramsMin: Double
+    public var gramsMax: Double
+
+    public init(grams: Double, gramsMin: Double, gramsMax: Double) {
+        self.grams = grams
+        self.gramsMin = gramsMin
+        self.gramsMax = gramsMax
+    }
 }
 
 /// Ein Bestandteil einer Mahlzeit, z. B. "Spaghetti, gekocht".
@@ -91,9 +108,12 @@ public struct FoodItem: Codable, Equatable, Identifiable, Sendable {
     public var confidence: Confidence
     /// Herkunft (fehlt bei älteren Einträgen).
     public var source: ValueSource?
+    /// Ursprüngliche Schätzung vom Foto (nur bei Foto-Schätzungen, fehlt bei älteren Einträgen).
+    public var estimate: GramEstimate?
 
     public init(id: UUID = UUID(), name: String, grams: Double, gramsMin: Double? = nil, gramsMax: Double? = nil,
-                per100g: Per100g, confidence: Confidence = .high, source: ValueSource? = nil) {
+                per100g: Per100g, confidence: Confidence = .high, source: ValueSource? = nil,
+                estimate: GramEstimate? = nil) {
         self.id = id
         self.name = name
         self.grams = grams
@@ -102,7 +122,18 @@ public struct FoodItem: Codable, Equatable, Identifiable, Sendable {
         self.per100g = per100g
         self.confidence = confidence
         self.source = source
+        self.estimate = estimate
     }
+
+    /// Dieselbe Menge als ursprüngliche Foto-Schätzung merken.
+    public func keepingEstimate() -> FoodItem {
+        var copy = self
+        copy.estimate = GramEstimate(grams: grams, gramsMin: gramsMin, gramsMax: gramsMax)
+        return copy
+    }
+
+    /// Menge wurde bestätigt oder abgewogen (keine Spanne mehr).
+    public var isConfirmed: Bool { gramsMin == gramsMax }
 
     public var nutrients: Nutrients {
         let f = grams / 100
@@ -215,6 +246,7 @@ public struct Meal: Codable, Equatable, Identifiable, Sendable {
         if sources.contains(.aiPhoto) { return .aiPhoto }
         if sources.contains(.onDevice) { return .onDevice }
         if !sources.isEmpty, sources.allSatisfy({ $0 == .recipe }) { return .recipe }
+        if !sources.isEmpty, sources.allSatisfy({ $0 == .packaging }) { return .packaging }
         return photoFile != nil && sources.isEmpty ? .aiPhoto : .database
     }
 
