@@ -6,7 +6,7 @@ import VyoraCore
 
 /// Eingebettetes Essens-Erkennungsmodell (CLIP ViT-B/16, OpenAI, MIT-Lizenz) als Core ML.
 /// Läuft auf jedem iPhone mit iOS 17 komplett offline, meist auf der Neural Engine.
-/// Das Modell wird beim Bau aus dem Release "food-model-v1" geladen (siehe tools/foodmodel).
+/// Das Modell wird beim Bau erzeugt (tools/foodmodel/build.sh).
 final class FoodModel: @unchecked Sendable {
     static let shared = FoodModel()
 

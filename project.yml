@@ -26,8 +26,8 @@ targets:
       - path: App/Resources
         excludes:
           - FoodModel/**
-      # Essens-Erkennung (CLIP als Core ML). Wird beim Bau aus dem Release "food-model-v1" geladen
-      # (siehe tools/foodmodel); fehlt sie, baut die App trotzdem und nutzt die grobe Bilderkennung.
+      # Essens-Erkennung (CLIP als Core ML). Wird beim Bau mit tools/foodmodel/build.sh erzeugt;
+      # fehlt sie, baut die App trotzdem und nutzt die grobe Bilderkennung.
       - path: App/Resources/FoodModel/FoodCLIP.mlpackage
         type: file
         buildPhase: sources

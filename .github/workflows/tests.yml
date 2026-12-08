@@ -55,16 +55,11 @@ jobs:
             echo "::warning::Kein Xcode 27: Apple Intelligence mit Fotos ist in diesem Bau aus."
             echo "SWIFT_FLAGS=" >> "$GITHUB_ENV"
           fi
-      - name: Essensmodell laden
+      - name: Essensmodell bauen
         run: |
-          # Fertiges Modell aus dem Release "food-model-v1", nur mit passender Prüfsumme.
-          EXPECTED=$(cut -d' ' -f1 tools/foodmodel/FoodModel.sha256)
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/FoodModel.zip" \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/food-model-v1/FoodModel.zip"
-          echo "$EXPECTED  $RUNNER_TEMP/FoodModel.zip" | shasum -a 256 -c -
-          mkdir -p App/Resources/FoodModel
-          unzip -q "$RUNNER_TEMP/FoodModel.zip" -d App/Resources/FoodModel
-          ls -la App/Resources/FoodModel
+          # Wandelt CLIP (OpenAI, MIT-Lizenz) in ein Core-ML-Modell um und berechnet die Merkmale
+          # der Lebensmittel-Liste (tools/foodmodel). Dauert etwa 2 Minuten.
+          bash tools/foodmodel/build.sh App/Resources/FoodModel
 
       - name: Projekt erzeugen
         run: |
