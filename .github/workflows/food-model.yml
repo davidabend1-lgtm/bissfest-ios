@@ -1,0 +1,81 @@
+name: Essensmodell
+
+# Baut das Essens-Erkennungsmodell (tools/foodmodel) und legt es im Release "food-model-v1" ab.
+# Die App-Bauten laden es von dort und prüfen die Prüfsumme (tools/foodmodel/FoodModel.sha256).
+# Neu bauen: Änderung unter tools/foodmodel/ oder "Run workflow". Nach einem Neubau die neue
+# Prüfsumme aus dem Lauf in tools/foodmodel/FoodModel.sha256 eintragen.
+
+on:
+  push:
+    paths:
+      - tools/foodmodel/build_model.py
+      - tools/foodmodel/prompts.py
+      - tools/foodmodel/requirements.txt
+      - .github/workflows/food-model.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: food-model
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python einrichten
+        run: |
+          brew install uv
+          uv venv -p 3.11 "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          uv pip install -r tools/foodmodel/requirements.txt
+      - name: Modell bauen
+        run: |
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python tools/foodmodel/build_model.py Packages/VyoraCore/Sources/VyoraCore/FoodCatalog.swift "$RUNNER_TEMP/model"
+          cd "$RUNNER_TEMP/model"
+          # Feste Zeitstempel und Reihenfolge: gleiche Eingaben, gleiche Zip-Datei.
+          find . -exec touch -t 202601010000 {} +
+          find FoodCLIP.mlpackage food_labels.json -type f | LC_ALL=C sort | zip -qX FoodModel.zip -@
+          shasum -a 256 FoodModel.zip | tee FoodModel.zip.sha256
+          du -sh FoodModel.zip
+          mkdir -p "$GITHUB_WORKSPACE/out" && mv FoodModel.zip FoodModel.zip.sha256 "$GITHUB_WORKSPACE/out/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FoodModel
+          path: out
+          retention-days: 14
+
+  release:
+    # Veröffentlicht nur die fertige Datei, ohne Projektcode auszuführen.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: FoodModel
+          path: out
+      - name: Release "food-model-v1" aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          SHA=$(cut -d' ' -f1 out/FoodModel.zip.sha256)
+          echo "SHA-256: $SHA"
+          NOTES="Essens-Erkennungsmodell für VYORA (CLIP ViT-B/16, OpenAI, MIT-Lizenz), gebaut aus ${GITHUB_SHA::7}.
+          SHA-256 von FoodModel.zip: $SHA"
+          if ! gh release view food-model-v1 >/dev/null 2>&1; then
+            gh release create food-model-v1 --title "Essensmodell" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          else
+            gh release edit food-model-v1 --notes "$NOTES"
+          fi
+          gh release upload food-model-v1 out/FoodModel.zip out/FoodModel.zip.sha256 --clobber
