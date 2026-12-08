@@ -31,13 +31,31 @@ jobs:
         working-directory: Packages/VyoraCore
         run: swift test
 
+  food-model:
+    # Essens-Erkennung (CLIP als Core ML) auf Linux erzeugen: schnell verfügbar, PyTorch gibt es dort sicher.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Essensmodell bauen
+        run: bash tools/foodmodel/build.sh "$RUNNER_TEMP/FoodModel"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FoodModel
+          path: ${{ runner.temp }}/FoodModel
+          retention-days: 3
+
   ios-build:
+    needs: food-model
     # Baut die iOS-App und macht Bildschirmfotos. Mac-Minuten zählen bei privaten
     # Repositories zehnfach: nur bei Pull Requests.
     if: github.event_name == 'pull_request'
-    # Apple-Silicon-Mac mit macOS 26 (die Xcode-27-Rechner sind oft lange belegt). Ist Xcode 27
+    # Intel-Mac: Apple-Silicon-Rechner sind bei GitHub oft stundenlang ausgelastet. Ist Xcode 27
     # installiert, wird damit gebaut und Apple Intelligence mit Fotos eingeschaltet (IOS27_SDK).
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,11 +73,11 @@ jobs:
             echo "::warning::Kein Xcode 27: Apple Intelligence mit Fotos ist in diesem Bau aus."
             echo "SWIFT_FLAGS=" >> "$GITHUB_ENV"
           fi
-      - name: Essensmodell bauen
-        run: |
-          # Wandelt CLIP (OpenAI, MIT-Lizenz) in ein Core-ML-Modell um und berechnet die Merkmale
-          # der Lebensmittel-Liste (tools/foodmodel). Dauert etwa 2 Minuten.
-          bash tools/foodmodel/build.sh App/Resources/FoodModel
+      - name: Essensmodell holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: FoodModel
+          path: App/Resources/FoodModel
 
       - name: Projekt erzeugen
         run: |
