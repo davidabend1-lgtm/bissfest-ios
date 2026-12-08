@@ -8,26 +8,50 @@ import Vision
 
 /// Schätzung ganz ohne Internet: Apples Bilderkennung auf dem iPhone (Vision) erkennt,
 /// was auf dem Foto ist, die eingebaute Nährwert-Liste liefert die Werte.
+/// Rückfall, wenn Apple Intelligence nicht verfügbar ist, und Hinweisgeber für das Sprachmodell.
 enum OfflineAnalyzer {
     static func estimate(_ image: UIImage, typicalPortions: [String: Double] = [:]) async -> OfflineEstimator.Result {
+        OfflineEstimator.estimate(labels: await labels(for: image), typicalPortions: typicalPortions)
+    }
+
+    /// Begriffe der Bilderkennung. Klassifiziert das ganze Foto und zusätzlich den auffälligsten
+    /// Bildausschnitt (meist der Teller): So zählt das Essen mehr als Tisch und Hintergrund.
+    static func labels(for image: UIImage) async -> [OfflineEstimator.Label] {
         if DemoData.isActive {
-            return OfflineEstimator.estimate(labels: [.init("salmon", 0.7), .init("potato", 0.5), .init("broccoli", 0.4)])
+            return [.init("salmon", 0.7), .init("potato", 0.5), .init("broccoli", 0.4)]
         }
-        guard let cgImage = image.resized(maxSide: 1024).cgImage else {
-            return OfflineEstimator.estimate(labels: [])
-        }
-        let orientation = CGImagePropertyOrientation(image.imageOrientation)
-        let labels: [OfflineEstimator.Label] = await Task.detached(priority: .userInitiated) {
-            let request = VNClassifyImageRequest()
-            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation)
-            do {
-                try handler.perform([request])
-            } catch {
-                return []
+        guard let cgImage = image.resized(maxSide: 1024).cgImage else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            var best: [String: Double] = [:]
+            func classify(_ handler: VNImageRequestHandler) {
+                let request = VNClassifyImageRequest()
+                guard (try? handler.perform([request])) != nil else { return }
+                for observation in (request.results ?? []).prefix(40) {
+                    best[observation.identifier] = max(best[observation.identifier] ?? 0, Double(observation.confidence))
+                }
             }
-            return (request.results ?? []).prefix(40).map { .init($0.identifier, Double($0.confidence)) }
+            // Das Bild ist durch das Verkleinern schon aufrecht gedreht.
+            classify(VNImageRequestHandler(cgImage: cgImage))
+            if let crop = salientCrop(cgImage) {
+                classify(VNImageRequestHandler(cgImage: crop))
+            }
+            return best.map { OfflineEstimator.Label($0.key, $0.value) }
+                .sorted { $0.confidence > $1.confidence }
         }.value
-        return OfflineEstimator.estimate(labels: labels, typicalPortions: typicalPortions)
+    }
+
+    /// Ausschnitt um den auffälligsten Bereich, wenn er deutlich kleiner als das ganze Foto ist.
+    private static func salientCrop(_ cgImage: CGImage) -> CGImage? {
+        let request = VNGenerateAttentionBasedSaliencyImageRequest()
+        guard (try? VNImageRequestHandler(cgImage: cgImage).perform([request])) != nil,
+              let box = request.results?.first?.salientObjects?.first?.boundingBox,
+              box.width * box.height < 0.7, box.width * box.height > 0.05 else { return nil }
+        let width = CGFloat(cgImage.width), height = CGFloat(cgImage.height)
+        // Vision misst von unten links, CGImage von oben links. 10 % Rand dazu.
+        var rect = CGRect(x: box.minX * width, y: (1 - box.maxY) * height, width: box.width * width, height: box.height * height)
+        rect = rect.insetBy(dx: -rect.width * 0.1, dy: -rect.height * 0.1)
+            .intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        return cgImage.cropping(to: rect.integral)
     }
 }
 
@@ -54,38 +78,26 @@ enum CaptureSettings {
     }
 }
 
-extension CGImagePropertyOrientation {
-    init(_ orientation: UIImage.Orientation) {
-        switch orientation {
-        case .up: self = .up
-        case .down: self = .down
-        case .left: self = .left
-        case .right: self = .right
-        case .upMirrored: self = .upMirrored
-        case .downMirrored: self = .downMirrored
-        case .leftMirrored: self = .leftMirrored
-        case .rightMirrored: self = .rightMirrored
-        @unknown default: self = .up
-        }
-    }
-}
-
 /// Wie Fotos analysiert werden. Einstellbar unter Ich > Einstellungen.
 enum AnalysisMode: String, CaseIterable {
-    /// Mit Internet genau (Claude), ohne Internet grob auf dem iPhone und später genauer.
-    case automatic
-    /// Nie ins Internet: immer die grobe Schätzung auf dem iPhone.
-    case onDeviceOnly
+    /// Standard: Nie ins Internet. Apple Intelligence auf dem iPhone, sonst die Bilderkennung.
+    case onDevice
+    /// Freiwillig: Fotos mit eigenem Schlüssel an Claude schicken; ohne Internet auf dem iPhone und später genauer.
+    case withInternet = "automatic"
+
+    /// Neuer Schlüssel: Seit der Offline-Umstellung ist "Nur auf dem iPhone" für alle der Standard,
+    /// auch wenn früher der Internet-Modus gewählt war.
+    private static let key = "analysisMode.v2"
 
     static var current: AnalysisMode {
-        get { AnalysisMode(rawValue: UserDefaults.standard.string(forKey: "analysisMode") ?? "") ?? .automatic }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "analysisMode") }
+        get { AnalysisMode(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .onDevice }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
 
     var label: String {
         switch self {
-        case .automatic: "Genau mit Internet, sonst auf dem iPhone"
-        case .onDeviceOnly: "Nur auf dem iPhone (grob)"
+        case .onDevice: "Nur auf dem iPhone (ohne Internet)"
+        case .withInternet: "Zusätzlich mit Claude (Internet, eigener Schlüssel)"
         }
     }
 }

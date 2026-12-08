@@ -86,7 +86,7 @@ struct TodayView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         }
-        if !store.hasAPIKey && AnalysisMode.current == .automatic && !store.isDemo {
+        if !store.hasAPIKey && AnalysisMode.current == .withInternet && !store.isDemo {
             Card {
                 Label("Ohne API-Schlüssel schätzt VYORA Fotos nur grob auf dem iPhone. Einen Claude-API-Schlüssel trägst du unter Profil > Foto-Analyse ein.",
                       systemImage: "key")

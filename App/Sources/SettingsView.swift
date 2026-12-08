@@ -9,6 +9,7 @@ struct AnalysisSettingsView: View {
     @State private var mode = AnalysisMode.current
     @State private var keyProblem: String?
     @State private var autoSave = CaptureSettings.autoSave
+    private let aiStatus = AppleIntelligenceAnalyzer.status
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -36,57 +37,13 @@ struct AnalysisSettingsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    SectionLabel("Analyse mit Internet")
+                    SectionLabel("Auf dem iPhone")
                     Card {
-                        VStack(alignment: .leading, spacing: Theme.Space.m) {
-                            if store.hasAPIKey {
-                                Label("Schlüssel ist gespeichert", systemImage: "checkmark.seal.fill")
-                                    .font(Theme.headline)
-                                    .foregroundStyle(Theme.accent)
-                                Button("Schlüssel entfernen", role: .destructive) {
-                                    Keychain.setAPIKey(nil)
-                                    store.refreshKeyState()
-                                }
-                                .foregroundStyle(Theme.error)
-                            } else {
-                                Text("Claude-API-Schlüssel")
-                                    .font(Theme.headline)
-                                SecureField("sk-ant-…", text: $key)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .padding(Theme.Space.m)
-                                    .background(Theme.surfaceSecondary,
-                                                in: RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
-                                if let keyProblem {
-                                    Text(keyProblem)
-                                        .font(Theme.footnote)
-                                        .foregroundStyle(Theme.error)
-                                }
-                                Button("Schlüssel speichern") {
-                                    guard ClaudeFoodRequest.isPlausibleAPIKey(trimmedKey) else {
-                                        keyProblem = "Das sieht nicht wie ein Claude-API-Schlüssel aus. Er beginnt mit „sk-ant-“ und hat keine Leerzeichen."
-                                        return
-                                    }
-                                    guard Keychain.setAPIKey(trimmedKey) else {
-                                        keyProblem = "Der Schlüssel konnte nicht im Schlüsselbund gespeichert werden. Ist das iPhone entsperrt?"
-                                        return
-                                    }
-                                    key = ""
-                                    keyProblem = nil
-                                    store.refreshKeyState()
-                                }
-                                .buttonStyle(PrimaryButtonStyle())
-                                .disabled(trimmedKey.isEmpty)
-                                Link("Schlüssel in der Claude Console erstellen",
-                                     destination: URL(string: "https://console.anthropic.com/settings/keys")!)
-                                    .font(Theme.subhead)
-                                    .foregroundStyle(Theme.accent)
-                            }
-                        }
+                        Label(aiStatus.label,
+                              systemImage: aiStatus == .available ? "checkmark.seal.fill" : "info.circle")
+                            .font(Theme.subhead)
+                            .foregroundStyle(aiStatus == .available ? Theme.accent : Theme.textSecondary)
                     }
-                    Text("VYORA schickt das Foto verkleinert direkt an die Claude-API von Anthropic und bekommt nur die Schätzung zurück. Der Schlüssel liegt im Schlüsselbund dieses iPhones. Kosten laufen über dein Anthropic-Konto, je Foto meist unter einem Cent bis wenige Cent.")
-                        .font(Theme.footnote)
-                        .foregroundStyle(Theme.textSecondary)
                 }
 
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -118,9 +75,65 @@ struct AnalysisSettingsView: View {
                             }
                         }
                     }
-                    Text("Ohne Internet erkennt Apples Bilderkennung auf dem iPhone, was auf dem Teller ist, und VYORA nimmt übliche Portionen aus der eingebauten Liste. Das ist gröber. Im Modus „Genau mit Internet“ werden solche Fotos später automatisch genauer geschätzt. „Nur auf dem iPhone“ schickt nie ein Foto ins Internet.")
+                    Text("„Nur auf dem iPhone“ schickt nie ein Foto ins Internet. Apple Intelligence sieht das Foto, erkennt die Bestandteile und schätzt das Gewicht, die Nährwerte kommen aus der eingebauten Liste. Ohne Apple Intelligence erkennt Apples Bilderkennung das Essen gröber. Mit Claude geht das Foto mit deinem eigenen Schlüssel an Anthropic, das ist am genauesten.")
                         .font(Theme.footnote)
                         .foregroundStyle(Theme.textSecondary)
+                }
+
+                if mode == .withInternet {
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionLabel("Analyse mit Internet")
+                        Card {
+                            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                                if store.hasAPIKey {
+                                    Label("Schlüssel ist gespeichert", systemImage: "checkmark.seal.fill")
+                                        .font(Theme.headline)
+                                        .foregroundStyle(Theme.accent)
+                                    Button("Schlüssel entfernen", role: .destructive) {
+                                        Keychain.setAPIKey(nil)
+                                        store.refreshKeyState()
+                                    }
+                                    .foregroundStyle(Theme.error)
+                                } else {
+                                    Text("Claude-API-Schlüssel")
+                                        .font(Theme.headline)
+                                    SecureField("sk-ant-…", text: $key)
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                        .padding(Theme.Space.m)
+                                        .background(Theme.surfaceSecondary,
+                                                    in: RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
+                                    if let keyProblem {
+                                        Text(keyProblem)
+                                            .font(Theme.footnote)
+                                            .foregroundStyle(Theme.error)
+                                    }
+                                    Button("Schlüssel speichern") {
+                                        guard ClaudeFoodRequest.isPlausibleAPIKey(trimmedKey) else {
+                                            keyProblem = "Das sieht nicht wie ein Claude-API-Schlüssel aus. Er beginnt mit „sk-ant-“ und hat keine Leerzeichen."
+                                            return
+                                        }
+                                        guard Keychain.setAPIKey(trimmedKey) else {
+                                            keyProblem = "Der Schlüssel konnte nicht im Schlüsselbund gespeichert werden. Ist das iPhone entsperrt?"
+                                            return
+                                        }
+                                        key = ""
+                                        keyProblem = nil
+                                        store.refreshKeyState()
+                                    }
+                                    .buttonStyle(PrimaryButtonStyle())
+                                    .disabled(trimmedKey.isEmpty)
+                                    Link("Schlüssel in der Claude Console erstellen",
+                                         destination: URL(string: "https://console.anthropic.com/settings/keys")!)
+                                        .font(Theme.subhead)
+                                        .foregroundStyle(Theme.accent)
+                                }
+                            }
+                        }
+                        Text("VYORA schickt das Foto verkleinert direkt an die Claude-API von Anthropic und bekommt nur die Schätzung zurück. Der Schlüssel liegt im Schlüsselbund dieses iPhones. Kosten laufen über dein Anthropic-Konto, je Foto meist unter einem Cent bis wenige Cent.")
+                            .font(Theme.footnote)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             .padding(Theme.Space.l)

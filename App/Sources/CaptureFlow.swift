@@ -111,6 +111,8 @@ struct CaptureFlow: View {
             }
         }
         .onAppear {
+            // Modell schon laden, während die Kamera offen ist: die Analyse startet dann schneller.
+            AppleIntelligenceAnalyzer.prewarm()
             switch request.source {
             case .library: showLibrary = true
             case .demo:
@@ -159,8 +161,8 @@ struct CaptureFlow: View {
     private func analyze(_ image: UIImage) async {
         isAnalyzing = true
         defer { isAnalyzing = false }
-        if AnalysisMode.current == .onDeviceOnly {
-            await applyOffline(image, pending: false)
+        if AnalysisMode.current == .onDevice {
+            await analyzeOnDevice(image, pending: false)
             return
         }
         do {
@@ -176,7 +178,7 @@ struct CaptureFlow: View {
         } catch {
             if FoodAnalyzer.shouldFallBackOffline(error) {
                 if draft == nil {
-                    await applyOffline(image, pending: store.hasAPIKey)
+                    await analyzeOnDevice(image, pending: store.hasAPIKey)
                 } else {
                     draft?.note = "Gerade kein Internet. Die bisherige Schätzung bleibt."
                 }
@@ -191,19 +193,40 @@ struct CaptureFlow: View {
         }
     }
 
+    /// Analyse ganz auf dem iPhone: zuerst Apple Intelligence (sieht das Foto, schätzt Bestandteile
+    /// und Gewicht), sonst die Bilderkennung mit der eingebauten Liste. Nichts geht ins Internet.
+    @MainActor
+    private func analyzeOnDevice(_ image: UIImage, pending: Bool) async {
+        let labels = await OfflineAnalyzer.labels(for: image)
+        let portions = PortionMemory.typicalGrams(from: store.meals)
+        let fallback = OfflineEstimator.estimate(labels: labels, typicalPortions: portions)
+        let trimmedHint = hint.trimmingCharacters(in: .whitespacesAndNewlines)
+        if var result = await AppleIntelligenceAnalyzer.analyze(image, visionLabels: labels,
+                                                                hint: trimmedHint.isEmpty ? nil : trimmedHint,
+                                                                typicalPortions: portions),
+           result.isFood {
+            if pending {
+                result.note += " Sobald du online bist, schätzt VYORA das Foto zusätzlich mit Claude."
+            }
+            apply(result, photoFile: draft?.photoFile, source: .onDevice, pending: pending)
+            return
+        }
+        applyOffline(fallback, pending: pending)
+    }
+
     /// Grobe Schätzung auf dem iPhone (Vision + eingebaute Liste).
     @MainActor
-    private func applyOffline(_ image: UIImage, pending: Bool) async {
-        let result = await OfflineAnalyzer.estimate(image, typicalPortions: PortionMemory.typicalGrams(from: store.meals))
+    private func applyOffline(_ result: OfflineEstimator.Result, pending: Bool) {
         analysis = nil
         alternatives = result.alternatives
         var note: String
         if pending {
             note = "Ohne Internet grob auf dem iPhone geschätzt. Sobald du online bist, schätzt VYORA das Foto automatisch genauer."
-        } else if AnalysisMode.current == .onDeviceOnly {
-            note = "Auf dem iPhone grob geschätzt. Bitte Bestandteile und Mengen prüfen."
         } else {
-            note = "Auf dem iPhone grob geschätzt. Mit einem API-Schlüssel (Profil > Foto-Analyse) wird die Analyse genauer."
+            note = "Auf dem iPhone grob geschätzt (Bilderkennung). Bitte Bestandteile und Mengen prüfen."
+            if AppleIntelligenceAnalyzer.status != .available {
+                note += " Genauer wird es mit Apple Intelligence (iOS 27, iPhone 15 Pro oder neuer)."
+            }
         }
         if result.usesPersonalPortions {
             note += " Mengen nach deinen bisherigen Portionen."
@@ -217,12 +240,13 @@ struct CaptureFlow: View {
         autoSaveIfPossible()
     }
 
-    private func apply(_ result: FoodAnalysis, photoFile: String?) {
+    private func apply(_ result: FoodAnalysis, photoFile: String?, source: ValueSource = .aiPhoto, pending: Bool = false) {
         analysis = result
         alternatives = []
         var meal = result.makeMeal(date: draft?.date ?? mealDate, type: draft?.type ?? AutoCapture.mealType(at: mealDate),
-                                   photoFile: photoFile)
+                                   photoFile: photoFile, source: source)
         if let id = draft?.id { meal.id = id }
+        if pending { meal.pendingAnalysis = true }
         draft = meal
         autoSaveIfPossible()
     }
