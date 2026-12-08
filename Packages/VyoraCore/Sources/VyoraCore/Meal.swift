@@ -69,7 +69,7 @@ public enum ValueSource: String, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .aiPhoto: "Foto · KI-Schätzung"
-        case .onDevice: "Foto · grob auf dem iPhone"
+        case .onDevice: "Foto · auf dem iPhone geschätzt"
         case .database: "Datenbank"
         case .recipe: "Rezept · Datenbank"
         }

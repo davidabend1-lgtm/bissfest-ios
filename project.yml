@@ -29,6 +29,9 @@ targets:
         buildPhase: resources
     dependencies:
       - package: VyoraCore
+      # Apple Intelligence auf dem iPhone (iOS 26+). Schwach gelinkt, damit die App auch auf älteren iOS startet.
+      - sdk: FoundationModels.framework
+        weak: true
     settings:
       base:
         # Bundle-ID: vor dem ersten Hochladen ggf. anpassen, danach nie mehr ändern.

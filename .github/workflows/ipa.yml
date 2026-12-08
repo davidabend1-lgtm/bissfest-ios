@@ -26,7 +26,8 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-26-intel
+    # Xcode 27 (iOS-27-SDK) für Apple Intelligence mit Fotos. Nur auf Apple-Silicon-Runnern.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

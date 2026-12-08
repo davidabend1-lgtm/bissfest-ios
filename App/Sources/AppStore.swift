@@ -169,7 +169,7 @@ final class AppStore {
 
     /// Offline grob geschätzte Mahlzeiten jetzt genau analysieren (wenn Internet und Schlüssel da sind).
     func processPending() async {
-        guard !isDemo, !isProcessingPending, hasAPIKey, AnalysisMode.current == .automatic else { return }
+        guard !isDemo, !isProcessingPending, hasAPIKey, AnalysisMode.current == .withInternet else { return }
         isProcessingPending = true
         defer { isProcessingPending = false }
         for meal in meals where meal.isPending {
@@ -291,8 +291,9 @@ enum PhotoStore {
 extension UIImage {
     func resized(maxSide: CGFloat) -> UIImage {
         let longest = max(size.width, size.height)
-        guard longest > maxSide else { return self }
-        let scale = maxSide / longest
+        // Auch kleine, gedrehte Fotos neu zeichnen: danach ist das Bild immer aufrecht (für Vision und das Modell).
+        guard longest > maxSide || imageOrientation != .up else { return self }
+        let scale = min(1, maxSide / longest)
         let newSize = CGSize(width: size.width * scale, height: size.height * scale)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

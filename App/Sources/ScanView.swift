@@ -22,7 +22,7 @@ struct ScanView: View {
                         .padding(.top, Theme.Space.l)
                         .accessibilityAddTraits(.isHeader)
 
-                    if !store.hasAPIKey && AnalysisMode.current == .automatic && !store.isDemo {
+                    if !store.hasAPIKey && AnalysisMode.current == .withInternet && !store.isDemo {
                         NavigationLink {
                             AnalysisSettingsView()
                         } label: {

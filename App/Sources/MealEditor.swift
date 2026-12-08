@@ -112,7 +112,7 @@ struct MealEditorContent: View {
             Label("Nicht richtig erkannt?", systemImage: "questionmark.circle")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.warning)
-            Text("Ohne Internet erkennt das iPhone Essen nur grob. Tippe an, was auf dem Foto ist.")
+            Text("Die Bilderkennung auf dem iPhone ist grob. Tippe an, was auf dem Foto ist.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
             FlowLayout(spacing: 8) {

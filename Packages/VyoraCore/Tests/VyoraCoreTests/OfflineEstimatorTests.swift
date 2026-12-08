@@ -69,7 +69,9 @@ final class OfflineEstimatorTests: XCTestCase {
     }
 
     func testWordStartMatching() {
-        XCTAssertNil(OfflineEstimator.catalogFood(for: "donut"))
+        // Wortanfang: "donut" ist ein Donut, keine Nuss.
+        XCTAssertEqual(OfflineEstimator.catalogFood(for: "donut")?.name, "Donut")
+        XCTAssertEqual(OfflineEstimator.catalogFood(for: "pineapple")?.name, "Ananas")
         XCTAssertNil(OfflineEstimator.catalogFood(for: "pineapple_juice").flatMap { $0.name == "Apfel" ? $0 : nil })
         XCTAssertEqual(OfflineEstimator.catalogFood(for: "grapefruit")?.name, "Orange")
         XCTAssertEqual(OfflineEstimator.catalogFood(for: "grape")?.name, "Weintrauben")

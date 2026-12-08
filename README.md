@@ -55,12 +55,16 @@ Das Foto wird auf 1024 px verkleinert und direkt an die Claude-API (Modell `clau
 
 Den API-Schlüssel trägt man in der App ein (Profil > Foto-Analyse); er liegt im Schlüsselbund.
 
-### Ohne Internet
+### Ohne Internet (Standard)
 
-- Ohne Internet (oder ohne Schlüssel) erkennt Apples Bilderkennung auf dem iPhone (`VNClassifyImageRequest`, Vision), was auf dem Foto ist. `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 45 Lebensmittel) mit der persönlichen Portion (±25 %, aus `PortionMemory`) oder der üblichen Portion zu, mit weiter Spanne (±40 %) und Sicherheit höchstens „ungefähr“.
-- Solche Mahlzeiten sind als „wartet auf Internet“ markiert. Sobald das iPhone wieder online ist (oder die App geöffnet wird), schätzt VYORA sie automatisch mit Claude genauer. „Schätzung so lassen“ beendet das.
-- Einstellung „Nur auf dem iPhone“: nie ein Foto ins Internet, immer die grobe Schätzung.
-- Später (iOS 27, Geräte mit Apple Intelligence): Apples Sprachmodell auf dem Gerät versteht seit WWDC 2026 auch Bilder (Foundation Models, `Attachment`). Damit ginge eine deutlich bessere Offline-Analyse. Die GitHub-Bau-Rechner haben aktuell nur Xcode 26.6, daher noch nicht eingebaut.
+Standard ist „Nur auf dem iPhone“: Kein Foto verlässt das Gerät.
+
+1. **Apple Intelligence** (iOS 27, iPhone 15 Pro oder neuer): `AppleIntelligenceAnalyzer` gibt das Foto mit den Begriffen der Bilderkennung als Hinweis an Apples Sprachmodell auf dem Gerät (Foundation Models, `Attachment`, geführte Ausgabe `@Generable`). Es nennt Bestandteile mit Gewicht. `OnDeviceAnalysis` (Rechenkern) nimmt die Nährwerte je 100 g aus der eingebauten Liste, wo `FoodMatcher` den Namen zuordnen kann (deutsche Zusammensetzungen wie „Rinderhack“ → „hack“), begrenzt Mengen auf ¼ bis 4 Portionen, mischt persönliche Portionen ein und prüft unbekannte Nährwerte (Energie gegen Makros).
+2. **Rückfall Bilderkennung** (alle iPhones): `VNClassifyImageRequest` auf dem ganzen Foto und dem auffälligsten Ausschnitt (meist der Teller). `OfflineEstimator` ordnet die Begriffe der eingebauten Liste (rund 120 Lebensmittel und Gerichte) mit persönlicher oder üblicher Portion zu, mit weiter Spanne.
+
+Freiwillig lässt sich unter Profil > Foto-Analyse „Zusätzlich mit Claude“ wählen (eigener API-Schlüssel). Dann gehen Fotos an die Claude-API, und offline geschätzte Mahlzeiten werden später automatisch genauer geschätzt.
+
+Gebaut wird mit Xcode 27 (`runs-on: xcode-27`), FoundationModels ist schwach gelinkt.
 
 Für einen App-Store-Start gehört der Schlüssel nicht in die App, sondern auf einen kleinen eigenen Server, der die Anfragen weiterreicht (siehe Konzept).
 
