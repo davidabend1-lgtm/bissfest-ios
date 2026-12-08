@@ -156,7 +156,7 @@ public enum OfflineEstimator {
                      gramsMin: (grams * (1 - spread)).rounded(), gramsMax: (grams * (1 + spread)).rounded(),
                      per100g: food.per100g,
                      // Der stärkste Treffer gilt als "Portion geschätzt", alle weiteren als "Bitte prüfen".
-                     confidence: index == 0 ? .medium : .low, source: .onDevice)
+                     confidence: index == 0 ? .medium : .low, source: .onDevice).keepingEstimate()
         }
         let looksLikeFood = !items.isEmpty || looksLikeFruit
             || sorted.contains { l in l.confidence >= minConfidence && genericFood.contains { matches(l.identifier, $0) } }

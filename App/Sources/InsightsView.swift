@@ -20,6 +20,7 @@ struct InsightsView: View {
 
                     if let profile = store.profile, let targets = store.targets {
                         comparison(profile: profile)
+                        accuracy
                         let all = InsightEngine.insights(meals: store.meals, targets: targets, today: Date(),
                                                          enabled: store.insightCategories)
                         let visible = all.filter { !store.dismissedInsights.contains($0.id) }
@@ -47,6 +48,43 @@ struct InsightsView: View {
             .vyoraScreen()
             .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    /// Wie gut passen die Foto-Schätzungen zu den bestätigten Mengen?
+    @ViewBuilder
+    private var accuracy: some View {
+        let samples = EstimateAccuracy.samples(from: store.meals)
+        if let report = EstimateAccuracy.report(meals: store.meals) {
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionLabel("Wie gut schätzt VYORA?")
+                    Text("In \(percent(report.withinRangeShare)) der Fälle lag deine bestätigte Menge in der angezeigten Spanne.")
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Typische Abweichung beim Gewicht: etwa \(percent(report.medianError)). \(report.biasText)")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Grundlage: \(report.count) Mengen vom Foto, die du mit „Menge stimmt“ bestätigt oder korrigiert hast. Am genauesten wird es, wenn du ab und zu nachwiegst.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } else if !samples.isEmpty {
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel("Wie gut schätzt VYORA?")
+                    Text("Noch \(EstimateAccuracy.minimumSamples - samples.count) bestätigte Mengen, dann siehst du hier, wie gut die Foto-Schätzung zu dir passt.")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func percent(_ value: Double) -> String {
+        "\(Int((value * 100).rounded())) %"
     }
 
     private func comparison(profile: Profile) -> some View {
