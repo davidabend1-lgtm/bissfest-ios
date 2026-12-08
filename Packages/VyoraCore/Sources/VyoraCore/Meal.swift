@@ -246,6 +246,7 @@ public struct Meal: Codable, Equatable, Identifiable, Sendable {
         if sources.contains(.aiPhoto) { return .aiPhoto }
         if sources.contains(.onDevice) { return .onDevice }
         if !sources.isEmpty, sources.allSatisfy({ $0 == .recipe }) { return .recipe }
+        if !sources.isEmpty, sources.allSatisfy({ $0 == .packaging }) { return .packaging }
         return photoFile != nil && sources.isEmpty ? .aiPhoto : .database
     }
 

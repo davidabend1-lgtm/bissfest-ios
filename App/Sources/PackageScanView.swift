@@ -20,7 +20,6 @@ struct PackageScanView: View {
     @State private var image: UIImage?
     @State private var showLibrary = false
     @State private var pickerItem: PhotosPickerItem?
-    @State private var reading = false
     @State private var form: PackageForm?
 
     var body: some View {
@@ -125,30 +124,34 @@ final class PackageForm {
     enum Status { case read, known, partial, nothing }
 
     init(scan: PackageScan, known: SavedProduct?) {
-        barcode = scan.barcode
+        // Erst alles in lokale Werte, dann zuweisen (bei @Observable darf init keine Eigenschaft lesen).
         let label = scan.label
+        let values: Per100g
+        let portion: Double?
+        let productName: String
+        let found: Status
         if label.isUsable || known == nil {
-            let values = label.per100g
-            kcal = values.kcal
-            protein = values.protein
-            carbs = values.carbs
-            fat = values.fat
-            fiber = values.fiber
-            portionGrams = label.portionGrams ?? known?.portionGrams
-            name = known?.name ?? ""
-            status = label.isUsable ? .read : (label.foundMainValues > 0 ? .partial : .nothing)
+            values = label.per100g
+            portion = label.portionGrams ?? known?.portionGrams
+            productName = known?.name ?? ""
+            found = label.isUsable ? .read : (label.foundMainValues > 0 ? .partial : .nothing)
         } else {
             let saved = known!
-            kcal = saved.per100g.kcal
-            protein = saved.per100g.protein
-            carbs = saved.per100g.carbs
-            fat = saved.per100g.fat
-            fiber = saved.per100g.fiber
-            portionGrams = saved.portionGrams
-            name = saved.name
-            status = .known
+            values = saved.per100g
+            portion = saved.portionGrams
+            productName = saved.name
+            found = .known
         }
-        grams = portionGrams ?? 100
+        barcode = scan.barcode
+        name = productName
+        kcal = values.kcal
+        protein = values.protein
+        carbs = values.carbs
+        fat = values.fat
+        fiber = values.fiber
+        portionGrams = portion
+        grams = portion ?? 100
+        status = found
     }
 
     var per100g: Per100g { Per100g(kcal: kcal, protein: protein, carbs: carbs, fat: fat, fiber: fiber) }

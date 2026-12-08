@@ -68,3 +68,14 @@ final class NutritionLabelTests: XCTestCase {
         XCTAssertFalse(SavedProduct.isValidBarcode("abc"))
     }
 }
+
+final class PackagingSourceTests: XCTestCase {
+    func testMealFromPackageShowsPackageSource() {
+        let item = FoodItem(name: "Haferdrink", grams: 200, per100g: Per100g(kcal: 45, protein: 1, carbs: 6.5, fat: 1.5, fiber: 0.8),
+                            source: .packaging)
+        let meal = Meal(date: Date(), title: "Haferdrink", type: .breakfast, items: [item])
+        XCTAssertEqual(meal.source, .packaging)
+        XCTAssertFalse(meal.source.isEstimate)
+        XCTAssertEqual(meal.source.label, "Packung · Nährwerttabelle")
+    }
+}
