@@ -82,7 +82,7 @@ def main():
     # Bild-Modell
     encoder = ImageEncoder(model).eval()
     example = torch.rand(1, 3, 224, 224)
-    traced = torch.jit.trace(encoder, example)
+    traced = torch.jit.trace(encoder, example, check_trace=False)
     ml = ct.convert(
         traced,
         inputs=[ct.ImageType(name="image", shape=(1, 3, 224, 224), scale=1 / 255.0,
